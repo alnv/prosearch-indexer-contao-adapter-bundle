@@ -83,7 +83,7 @@ class SearchResultProvider
             $results['results']['autocomplete'] = [];
         }
 
-        Stats::setKeyword($keywords, \count($results['results']['hits']), (string)($params['source'] ?? ''));
+        Stats::setKeyword($keywords, \count($results['results']['hits']), (string)($params['source'] ?? ''), (string)($results['results']['searchMode'] ?? ''));
 
         if (isset($GLOBALS['TL_HOOKS']['psParseSearchResults']) && \is_array($GLOBALS['TL_HOOKS']['psParseSearchResults'])) {
             foreach ($GLOBALS['TL_HOOKS']['psParseSearchResults'] as $callback) {
@@ -194,7 +194,7 @@ class SearchResultProvider
     private function parseHit(array $hit, array $keywords, array $options): array
     {
         $entity = new Result();
-        $entity->addHit((string)$hit['_source']['id'], $hit['highlight'] ?? [], [
+        $entity->addHit((string)$hit['_source']['id'], self::highlights($hit), [
             'types' => $hit['_source']['types'] ?? [],
             'score' => $hit['_score'] ?? 0,
             'sort' => $hit['sort'] ?? [],
@@ -203,6 +203,27 @@ class SearchResultProvider
         ]);
 
         return $entity->getResult() ?: [];
+    }
+
+    /**
+     * Highlighted fragments of the keyword search; for hits of the vector search without keyword match
+     * the beginning of the best matching chunk (plain text, escaped).
+     */
+    public static function highlights(array $hit): array
+    {
+        $highlights = array_filter((array)($hit['highlight'] ?? []));
+
+        if ([] !== $highlights) {
+            return $highlights;
+        }
+
+        $text = trim((string)preg_replace('/\s+/u', ' ', (string)($hit['chunk']['text'] ?? '')));
+
+        if ('' === $text) {
+            return [];
+        }
+
+        return ['chunk' => [StringUtil::specialchars(mb_strimwidth($text, 0, 250, '…'))]];
     }
 
     private function addTemplate(string $template, array $hit): array

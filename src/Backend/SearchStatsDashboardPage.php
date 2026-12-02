@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Alnv\ProSearchIndexerContaoAdapterBundle\Modules;
+namespace Alnv\ProSearchIndexerContaoAdapterBundle\Backend;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Controller\Backend\SearchStatsController;
 use Contao\BackendModule;
@@ -10,7 +10,7 @@ use Contao\BackendUser;
 use Contao\Environment;
 use Contao\System;
 
-class SearchStatsDashboardModule extends BackendModule
+class SearchStatsDashboardPage extends BackendModule
 {
     private const ASSET_DIR = 'bundles/alnvprosearchindexercontaoadapter/';
 
@@ -28,7 +28,6 @@ class SearchStatsDashboardModule extends BackendModule
                 'term' => $router->generate('prosearch_search_stats_term'),
                 'export' => $router->generate('prosearch_search_stats_export'),
             ],
-            // Link to the module "Suchprotokoll" (single searches, export, clear) for users who may open it
             'logUrl' => BackendUser::getInstance()->hasAccess('stats', 'modules') ? $router->generate('contao_backend', ['do' => 'stats']) : null,
             'language' => str_starts_with((string)($GLOBALS['TL_LANGUAGE'] ?? 'de'), 'de') ? 'de' : 'en',
             'timezone' => date_default_timezone_get(),
@@ -40,9 +39,6 @@ class SearchStatsDashboardModule extends BackendModule
         $this->Template->dashboardCss = $this->assetUrl('search-dashboard.css');
     }
 
-    /**
-     * Public URL with the file modification time as version (cache busting after updates).
-     */
     private function assetUrl(string $file): string
     {
         $projectDir = System::getContainer()->getParameter('kernel.project_dir');

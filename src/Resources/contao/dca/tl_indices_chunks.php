@@ -2,13 +2,6 @@
 
 use Contao\DC_Table;
 
-/**
- * Text parts (chunks) of the documents in tl_indices, written by the crawler/queue only.
- *
- * At most "indexing.chunk_size" tokens per chunk (default 600), consecutive chunks overlap by
- * "indexing.chunk_overlap" tokens (default 60). "hash" identifies unchanged chunks, e.g. to reuse
- * embeddings later.
- */
 $GLOBALS['TL_DCA']['tl_indices_chunks'] = [
     'config' => [
         'dataContainer' => DC_Table::class,
@@ -21,7 +14,8 @@ $GLOBALS['TL_DCA']['tl_indices_chunks'] = [
         'sql' => [
             'keys' => [
                 'id' => 'primary',
-                'pid,sorting' => 'unique'
+                'pid,sorting' => 'unique',
+                'hash' => 'index'
             ]
         ]
     ],

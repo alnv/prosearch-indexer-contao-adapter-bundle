@@ -1,33 +1,36 @@
 <?php
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\EmbeddingsPage;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\SearchStatsDashboardPage;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Backend;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\IndicesModel;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Modules\ElasticsearchModule;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Modules\ElasticsearchTypeAheadModule;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Modules\SearchStatsDashboardModule;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\WalletPage;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Purge\PurgeElasticsearch;
 use Contao\ArrayUtil;
 
-/**
- * Models
- */
 $GLOBALS['TL_MODELS']['tl_indices'] = IndicesModel::class;
 
-/**
- * Backend modules
- */
 ArrayUtil::arrayInsert($GLOBALS['BE_MOD'], 3, [
     'prosearch-modules' => [
         'searchdashboard' => [
             'name' => 'searchdashboard',
-            'callback' => SearchStatsDashboardModule::class
+            'callback' => SearchStatsDashboardPage::class
         ],
-        'indices' => [
-            'name' => 'indices',
-            'reindexIndex' => [Backend::class, 'reIndexSite'],
+        'embeddings' => [
+            'name' => 'embeddings',
+            'callback' => EmbeddingsPage::class
+        ],
+        'searchcredentials' => [
+            'name' => 'searchcredentials',
             'tables' => [
-                'tl_indices'
-            ]
+                'tl_search_credentials'
+            ],
+        ],
+        'prosearchwallet' => [
+            'name' => 'prosearchwallet',
+            'callback' => WalletPage::class
         ],
         'categories' => [
             'name' => 'categories',
@@ -41,25 +44,22 @@ ArrayUtil::arrayInsert($GLOBALS['BE_MOD'], 3, [
                 'tl_synonyms'
             ]
         ],
-        'searchcredentials' => [
-            'name' => 'searchcredentials',
+        'indices' => [
+            'name' => 'indices',
+            'reindexIndex' => [Backend::class, 'reIndexSite'],
             'tables' => [
-                'tl_search_credentials'
+                'tl_indices'
             ]
         ]
     ]
 ]);
 
-/**
- * Purge settings
- */
+$GLOBALS['TL_PERMISSIONS'][] = 'prosearch_embeddings';
+
 $GLOBALS['TL_PURGE']['custom']['deleteElasticsearchIndex'] = [
     'callback' => [PurgeElasticsearch::class, 'deleteAllDatabases']
 ];
 
-/**
- * Frontend modules
- */
 ArrayUtil::arrayInsert($GLOBALS['FE_MOD'], 3, [
     'prosearch-modules' => [
         'prosearch_type_ahead' => ElasticsearchTypeAheadModule::class,

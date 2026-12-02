@@ -15,14 +15,27 @@ class MappingFactory
         'contao' => ['type' => 'custom', 'tokenizer' => 'whitespace', 'filter' => ['lowercase']],
     ];
 
+    /**
+     * @param array{model: string, dimensions: int, space_type?: string} $embedding
+     *
+     * @return array{model: string, dimensions: int, space_type: string}
+     */
+    public static function embeddingMeta(array $embedding): array
+    {
+        return ['model' => (string)$embedding['model'], 'dimensions' => (int)$embedding['dimensions'], 'space_type' => (string)($embedding['space_type'] ?? 'cosinesimil')];
+    }
+
     public function getAnalyzers(): array
     {
         return self::ANALYZERS;
     }
 
-    public function getChunkMapping(string $analyzer = 'standard'): array
+    /**
+     * @param array{model: string, dimensions: int, space_type?: string}|null $embedding vector field of the chunks (null = none)
+     */
+    public function getChunkMapping(string $analyzer = 'standard', ?array $embedding = null): array
     {
-        return [
+        $mapping = [
             'type' => 'nested',
             'properties' => [
                 'text' => ['type' => 'text', 'analyzer' => $analyzer ?: 'standard'],
@@ -30,9 +43,38 @@ class MappingFactory
                 'token_count' => ['type' => 'integer', 'index' => false],
             ],
         ];
+
+        if (null !== $embedding) {
+            $mapping['properties']['embedding'] = $this->getVectorMapping((int)$embedding['dimensions'], (string)($embedding['space_type'] ?? 'cosinesimil'));
+        }
+
+        return $mapping;
     }
 
-    public function create(string $index, array $options = [], ?object $hookContext = null, bool $chunks = false, bool $vectors = false): array
+    /**
+     * k-NN field of the chunk embeddings (verified against OpenSearch 3.8): HNSW with faiss, the
+     * default engine of OpenSearch 3 (native memory instead of JVM heap, efficient filtering, nested
+     * k-NN), cosine similarity for normalized text embeddings. Dimensions are fixed per index.
+     */
+    public function getVectorMapping(int $dimensions, string $spaceType = 'cosinesimil'): array
+    {
+        return [
+            'type' => 'knn_vector',
+            'dimension' => $dimensions,
+            'space_type' => $spaceType,
+            'method' => [
+                'name' => 'hnsw',
+                'engine' => 'faiss',
+                'parameters' => ['m' => 16, 'ef_construction' => 128],
+            ],
+        ];
+    }
+
+    /**
+     * @param array{model: string, dimensions: int, space_type?: string}|null $embedding with $chunks and $vectors: adds the
+     *        vector field and stores model/dimensions in _meta.prosearch.embedding
+     */
+    public function create(string $index, array $options = [], ?object $hookContext = null, bool $chunks = false, bool $vectors = false, ?array $embedding = null): array
     {
         $analyzer = (string)(($options['analyzer'] ?? '') ?: 'standard');
         $analyzers = self::ANALYZERS;
@@ -109,12 +151,18 @@ class MappingFactory
             ],
         ];
 
+        $embedding = $chunks && $vectors ? $embedding : null;
+
         if ($chunks) {
-            $params['body']['mappings']['properties']['chunks'] = $this->getChunkMapping($analyzer);
+            $params['body']['mappings']['properties']['chunks'] = $this->getChunkMapping($analyzer, $embedding);
         }
 
         if ($chunks && $vectors) {
             $params['body']['settings']['index'] = ['knn' => true];
+        }
+
+        if (null !== $embedding) {
+            $params['body']['mappings']['_meta']['prosearch']['embedding'] = self::embeddingMeta($embedding);
         }
 
         if (isset($GLOBALS['TL_HOOKS']['psCreateMapping']) && \is_array($GLOBALS['TL_HOOKS']['psCreateMapping'])) {

@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\Queue;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Options;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingService;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingBlocker;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\Exception\AuthenticationException;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\Exception\InsufficientCreditException;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\EngineState;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\EngineCapabilities;
@@ -24,6 +30,20 @@ class IndexSynchronizer
 
     private const int MAX_RATE_LIMIT_WAIT = 15;
 
+    public const string EMBEDDING_DONE = 'done';
+    public const string EMBEDDING_PENDING = 'pending';
+
+    /**
+     * The embedding provider failed in this run (no credit, key rejected, unavailable): the remaining
+     * batches only use cached vectors.
+     */
+    private bool $embeddingHalted = false;
+
+    /**
+     * @var array<int, string> embedding state of documents confirmed in the current batch
+     */
+    private array $embeddingStates = [];
+
     public function __construct(
         private readonly IndexQueue             $queue,
         private readonly IndicesRepository      $repository,
@@ -39,6 +59,9 @@ class IndexSynchronizer
         private readonly int                    $retryDelay = 60,
         /** @var (\Closure(array<string, mixed>): array<string, mixed>)|null adapter options of a record (mapping analyzer) */
         private readonly ?\Closure              $optionsFactory = null,
+        private readonly ?EmbeddingService $embeddingService = null,
+        private readonly ?EmbeddingSettings     $embeddingSettings = null,
+        private readonly ?EmbeddingBlocker      $embeddingBlocker = null,
     )
     {
     }
@@ -56,6 +79,7 @@ class IndexSynchronizer
         $start = microtime(true);
         $batchSize ??= $this->batchSize;
         $seen = [];
+        $this->embeddingHalted = false;
 
         do {
             $token = IndexQueue::newClaimToken();
@@ -112,6 +136,7 @@ class IndexSynchronizer
     private function processBatch(array $rows, string $token, SyncReport $report): void
     {
         $engine = $this->engine->get();
+        $embedding = $this->embeddingSpec($engine);
         $groups = [];
         $moved = [];
 
@@ -160,12 +185,14 @@ class IndexSynchronizer
             $operations = [];
             $indexRows = $group['index'] ?? [];
             $chunks = null;
+            $vectors = null;
+            $this->embeddingStates = [];
 
             if ([] !== $indexRows) {
                 $first = reset($indexRows);
 
                 try {
-                    $chunksReady = $this->indexingService->ensureIndex($license, $index, $this->options($first), $engine->supportsChunks, $engine->supportsVectors);
+                    $chunksReady = $this->indexingService->ensureIndex($license, $index, $this->options($first), $engine->supportsChunks, $engine->supportsVectors, $embedding);
                 } catch (ProxyException $e) {
                     $this->handleRequestFailure($e, array_keys($indexRows), $token, $report, $index);
 
@@ -180,11 +207,26 @@ class IndexSynchronizer
 
                 if ($chunksReady) {
                     $chunks = $this->repository->fetchChunks(array_keys($indexRows));
+
+                    // vectors only for an index whose vector field matches model and dimensions
+                    if (null !== $embedding && $this->indexingService->hasVectors($index)) {
+                        $vectors = $this->embedChunks($chunks, $report);
+                    }
                 }
 
                 foreach ($indexRows as $id => $row) {
-                    $document = $this->payloadBuilder->build($row, null !== $chunks ? ($chunks[$id] ?? []) : null);
-                    $operations[] = ['action' => 'index', 'id' => (string)$id, 'document' => $document, '_ref' => $id, '_chunks' => \count($document['chunks'] ?? [])];
+                    $documentChunks = null !== $chunks ? ($chunks[$id] ?? []) : null;
+                    $document = $this->payloadBuilder->build($row, $documentChunks, $vectors);
+                    $operation = ['action' => 'index', 'id' => (string)$id, 'document' => $document, '_ref' => $id, '_chunks' => \count($document['chunks'] ?? [])];
+
+                    if (null !== $vectors) {
+                        $complete = [] === array_filter($documentChunks ?? [], static fn(array $chunk): bool => '' !== trim((string)$chunk['text']) && !isset($vectors[(string)($chunk['hash'] ?? '')]));
+                        $operation['_embedding'] = $complete ? self::EMBEDDING_DONE : self::EMBEDDING_PENDING;
+                    } elseif (null !== $embedding && $chunksReady && $this->indexingService->hasVectors($index)) {
+                        $operation['_embedding'] = self::EMBEDDING_PENDING;
+                    }
+
+                    $operations[] = $operation;
                 }
             }
 
@@ -199,6 +241,7 @@ class IndexSynchronizer
             }
 
             $this->send($license, $index, $operations, $token, $report, null, $revisions);
+            $this->storeEmbeddingStates($report);
 
             if ($report->proxyUnavailable) {
                 $this->postponeRemaining($rows, $token, $report);
@@ -206,6 +249,80 @@ class IndexSynchronizer
                 return;
             }
         }
+    }
+
+    /**
+     * Model and dimensions for the vector field, null if embeddings are off or not possible
+     * (engine without k-NN, no indexing key, key rejected).
+     *
+     * @return array{model: string, dimensions: int, space_type: string}|null
+     */
+    private function embeddingSpec(EngineState $engine): ?array
+    {
+        if (null === $this->embeddingService || null === $this->embeddingSettings || !$engine->supportsChunks || !$engine->supportsVectors) {
+            return null;
+        }
+
+        if (!$this->embeddingSettings->isConfigured()) {
+            return null;
+        }
+
+        return $this->embeddingSettings->getIndexSpec();
+    }
+
+    /**
+     * Vectors of all chunks of a batch: cached ones always, missing ones from the provider unless
+     * embeddings are paused (no credit, key rejected) or the provider already failed in this run.
+     * A failure never stops the transfer: documents go out without (some) vectors and are marked
+     * "pending" ({@see \Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingRecovery} catches up).
+     *
+     * @param array<int, list<array<string, mixed>>> $chunks
+     *
+     * @return array<string, list<float>>
+     */
+    private function embedChunks(array $chunks, SyncReport $report): array
+    {
+        $all = [] === $chunks ? [] : array_merge(...array_values($chunks));
+        $paused = $this->embeddingHalted || '' !== $this->embeddingSettings->getBlockedReason();
+        $result = $this->embeddingService->embedChunks($all, $paused);
+
+        $report->embeddingsRequested += $result->requested;
+        $report->embeddingsFromCache += $result->fromCache;
+        $report->embeddingTokens += $result->tokens;
+        $report->addEmbeddingCost($result->cost);
+
+        if (null !== $result->error) {
+            $this->embeddingHalted = true;
+            $error = $result->error;
+            $report->addWarning('Embeddings: ' . $error->getMessage() . ' Documents are transferred without (some) vectors and caught up later.');
+
+            if ($error instanceof InsufficientCreditException) {
+                $this->embeddingBlocker?->block(EmbeddingSettings::BLOCKED_CREDIT, $error->getMessage());
+            } elseif ($error instanceof AuthenticationException) {
+                $this->embeddingBlocker?->block(EmbeddingSettings::BLOCKED_AUTH, $error->getMessage() . (null !== $error->getMissingScope() ? ' (missing scope: ' . $error->getMissingScope() . ')' : ''));
+            } else {
+                $this->logger?->warning('ProSearch: embeddings postponed, ' . $error->getMessage());
+            }
+        }
+
+        return $result->vectors;
+    }
+
+    private function storeEmbeddingStates(SyncReport $report): void
+    {
+        if ([] === $this->embeddingStates) {
+            return;
+        }
+
+        $report->embeddingsPending += \count(array_filter($this->embeddingStates, static fn(string $state): bool => self::EMBEDDING_PENDING === $state));
+
+        try {
+            $this->repository->setEmbeddingStatus($this->embeddingStates);
+        } catch (\Throwable $e) {
+            $this->logger?->warning('ProSearch: embedding state could not be stored: ' . $e->getMessage());
+        }
+
+        $this->embeddingStates = [];
     }
 
     private function send(string $license, string $index, array $operations, string $token, SyncReport $report, ?callable $onSuccess, ?array $revisions): void
@@ -221,7 +338,7 @@ class IndexSynchronizer
 
     private function sendRequest(string $license, string $index, array $operations, string $token, SyncReport $report, ?callable $onSuccess, ?array $revisions): void
     {
-        $payload = array_map(static fn(array $op): array => array_diff_key($op, ['_ref' => true, '_chunks' => true]), $operations);
+        $payload = array_map(static fn(array $op): array => array_diff_key($op, ['_ref' => true, '_chunks' => true, '_embedding' => true]), $operations);
 
         try {
             $result = $this->withRateLimitRetry(fn(): array => $this->proxy->bulk($license, $index, $payload));
@@ -284,6 +401,10 @@ class IndexSynchronizer
             if ($this->queue->confirmIndexed($id, $revision, $token, $index)) {
                 ++$report->indexed;
                 $report->chunksSent += (int)($operation['_chunks'] ?? 0);
+
+                if (isset($operation['_embedding'])) {
+                    $this->embeddingStates[$id] = $operation['_embedding'];
+                }
             } else {
                 ++$report->superseded;
             }

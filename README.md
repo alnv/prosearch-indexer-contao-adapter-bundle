@@ -372,6 +372,166 @@ alnv_pro_search_indexer_contao_adapter:
 denselben Index wie die Produktion. Dort `PROSEARCH_QUEUE_CRON=false` setzen. Erfasst wird weiterhin,
 übertragen nur noch per Befehl.
 
+## Hybride Suche mit Embeddings (bluebot AI Cloud)
+
+Optional kombiniert jede Suche die Volltextsuche (BM25) mit einer Vektorsuche über die Chunks. Dadurch findet
+„Karten für Kinder“ auch die „Familienvorstellung“, obwohl kein Wort übereinstimmt. Die Embeddings liefert
+[bluebot AI Cloud](https://bluebot.de) (Prepaid, Modell `Qwen3-Embedding-8B`, verarbeitet bei OVHcloud in der EU).
+Ohne Embedding-Konfiguration verhält sich das Bundle genau wie bisher.
+
+**Voraussetzungen:** OpenSearch ≥ 3 mit den Plugins `opensearch-knn` und `opensearch-neural-search`
+(`GET /api/v1/engine` → `supports.hybrid: true`) sowie ein ProSearch-Proxy mit Hybrid-Unterstützung
+(`GET /api/v1/search/capabilities` → `profile_params.prosearch_default` enthält `vector` und `hybrid`). Fehlt eines
+davon, bleibt die Suche reine Volltextsuche.
+
+### Einrichten
+
+1. Datenbank aktualisieren (`contao:migrate`): neue Tabelle `tl_ps_embedding`, neue Spalten in
+   `tl_search_credentials`, `tl_indices` (`embedding_status`), `tl_search_stats_log` (`mode`), `tl_user(_group)`.
+2. Optional in `.env.local`: `PROSEARCH_SECRET_KEY` (eigener Schlüssel für die Verschlüsselung der API-Keys;
+   Standard ist `kernel.secret`/`APP_SECRET`). **Wird der Schlüssel geändert, lassen sich gespeicherte Keys nicht
+   mehr entschlüsseln** und müssen neu eingetragen werden.
+3. Backend → ProSearch → **Zugangsdaten → ProSearch Wallet → Wallet öffnen** → „Konto direkt anlegen“ (E-Mail, Rechnungsdaten, AGB/Datenschutz) → Code
+   aus der E-Mail eingeben. Der Index-Key und ein separater Such-Key werden verschlüsselt gespeichert und
+   Embeddings eingeschaltet. Alternativ vorhandene Keys unter **Zugangsdaten → Embeddings / Hybride Suche** eintragen.
+4. Im ProSearch Wallet Guthaben kaufen (Paddle-Checkout in neuem Tab).
+5. Index mit Vektorfeld aufbauen: `prosearch:index:rebuild` (Indizes, die vor ProSearch 4 bzw. ohne k-NN angelegt
+   wurden, brauchen das, weil `index.knn` nicht nachträglich gesetzt werden kann). Bei Indizes mit `index.knn` ergänzt
+   die nächste Übertragung das Feld automatisch. Für schon übertragene Dokumente:
+   `prosearch:embeddings:backfill --dry-run` (zeigt Tokens und Kosten), danach ohne `--dry-run`.
+6. Prüfen: `prosearch:index:status` (Abschnitt „Embeddings / hybrid search“) und das Dashboard (Suchmodus
+   „Hybrid“ / „Fallback“ im Suchprotokoll).
+
+### Funktionsweise
+
+- **Indexierung:** `IndexSynchronizer` holt vor jedem Bulk-Request die Vektoren aller Chunks des Batches: zuerst aus
+  `tl_ps_embedding` (Schlüssel: sha256 des Chunk-Textes + Modell + Dimensionen, Vektor als binäres float32), nur
+  fehlende werden bei bluebot berechnet (max. 25 Texte bzw. `max_request_tokens` pro Request, `Retry-After` wird
+  beachtet). **Unveränderte Texte werden nie erneut bezahlt**, auch nicht bei einem Neuaufbau. Die Vektoren gehen als
+  `chunks[].embedding` (7 Nachkommastellen) an den Proxy. Mapping:
+  `knn_vector`, `dimension` 1024, `space_type: cosinesimil`, HNSW mit `faiss` (`m: 16`, `ef_construction: 128`);
+  Modell und Dimensionen stehen in `_meta.prosearch.embedding`.
+- **Suche:** Die Suchanfrage wird mit dem Such-Key eingebettet (Timeout `timeout_query`, Standard 1,5 s), mit der
+  Instruktion „Given a web search query, retrieve relevant passages that answer the query“ (asymmetrische Suche,
+  Dokumente ohne Instruktion; gemessen: deutlich bessere Trennung relevanter von irrelevanten Texten). Der Vektor
+  wird 24 h im Symfony-Cache gehalten (Schlüssel = Hash, keine Anfrage im Klartext) und als `params.vector` +
+  `params.hybrid = {weight, k, min_score}` an den Proxy geschickt. Der Proxy führt eine OpenSearch-`hybrid`-Query
+  aus (BM25 + `nested` k-NN auf `chunks.embedding`, Filter in beiden Teilen) und kombiniert die Scores per
+  `min_max`-Normalisierung und gewichtetem Mittel (Standard 0,3 BM25 / 0,7 Vektor). Die bisherige Stufenfolge
+  (Phrase → Wortteil → Fuzzy) bleibt erhalten: Jede Stufe läuft hybrid, eine Stufe gilt als erfolgreich, wenn genug
+  Treffer den BM25-Teil erfüllen. Als Textauszug dient der beste Chunk, wenn kein Highlight vorhanden ist.
+- **Autocomplete und „Meinten Sie…?“** bleiben reine Textsuche (kein Embedding pro Tastendruck). Synonyme wirken nur
+  im BM25-Teil; der Vektor entsteht aus dem eingegebenen Begriff.
+- **„Mehr laden“:** Hybride Ergebnisse nutzen den Cursor `["hybrid", n]` (OpenSearch unterstützt `search_after` bei
+  `hybrid` nicht); ein BM25-Cursor bleibt BM25.
+
+### Fehlerverhalten
+
+| Situation | Indexierung | Suche |
+|---|---|---|
+| kein Guthaben (402) | Dokumente ohne Vektoren übertragen, `embedding_status = pending`, Embeddings pausiert (eine Warnung im System-Log); der Cron prüft alle 15 min das Guthaben und holt nach der Aufladung automatisch nach | BM25 |
+| Rate-Limit (429), 5xx, Timeout | übrige Batches nur aus dem Cache, Dokumente `pending`, Nachholen durch den Cron | BM25 |
+| Key abgelehnt (401/403) | Embeddings aus, bis die Zugangsdaten gespeichert werden; Meldung im Backend | BM25 |
+| Index ohne passendes Vektorfeld (anderes Modell/Dimensionen) | keine Vektoren; `prosearch:index:status` empfiehlt `prosearch:index:rebuild` | BM25 |
+| älterer Proxy ohne Hybrid-Support | – | BM25, es wird nichts bezahlt |
+
+Fehler der Suchanfrage werden höchstens alle 10 min je Fehlertyp geloggt.
+
+### Getrennte API-Keys, Rate-Limit
+
+Indexierung und Suche verwenden **getrennte Keys** (Pflicht), damit eine laufende Indexierung das Rate-Limit der
+Suche nicht aufbraucht. Das Limit liegt bei bluebot standardmäßig bei **60 Requests/min pro Key** (global 380/min pro
+Modell). Hat eine Seite mehr als etwa 60 Suchen pro Minute (abzüglich Cache-Treffern), das Limit des Such-Keys bei
+bluebot erhöhen lassen. Bei Überschreitung fällt die einzelne Suche auf BM25 zurück.
+
+### ProSearch Wallet und Embedding-Status
+
+Unter **Zugangsdaten → ProSearch Wallet** stehen Kontostand und Verfall, Aufladen, Rechnungen, Buchungen,
+Benachrichtigungen und Registrierung. Die Buchungen zeigen den Dienst, soweit Bluebot ihn liefert oder er für eine
+Verbrauchsbuchung aus dem Bluebot-Modellkatalog eindeutig bestimmbar ist. Eine Aufladung ist keinem Dienst zugeordnet.
+Die Paketempfehlung berücksichtigt weiterhin den geschätzten Embedding-Bedarf, den Preis und vorhandenes Guthaben.
+Das Modul **Embeddings** zeigt nur den Status, Verbrauch (Indexierung/Suche), lokale Kennzahlen und die Möglichkeit,
+ausstehende Embeddings nachzuholen. Die Einstellungen bleiben in den Zugangsdaten.
+
+Die Wallet ist für die aktive Lizenz erreichbar, wenn der Benutzer Zugriff auf **Zugangsdaten** und **Embeddings** hat.
+Kauf und Verwaltung behalten die bestehenden Rechte `prosearch_embeddings.buy` und `prosearch_embeddings.manage`.
+Bluebot-Aufrufe bleiben serverseitig; schreibende Backend-Aufrufe prüfen den CSRF-Token. Die Keys erreichen nie den Browser.
+
+### Upgrade: ProSearch Wallet
+
+- `Wallet\WalletService` bündelt die Wallet-Aufrufe. Er bevorzugt die Bluebot-Wallet `prosearch` und nutzt bei einem
+  `404` die ältere Wallet `embedding`. Der Adapter prüft den Kontostand; **nur Bluebot bucht den API-Verbrauch ab**.
+- `Embedding\EmbeddingService` ersetzt `BluebotEmbeddingProvider`, `EmbeddingProviderInterface`, `ChunkEmbedder`
+  und `QueryEmbedder`. Es gibt keine Änderung am Chunk-Hash, am Vektorcache oder an der Index-/Such-Key-Trennung.
+- Die Wallet-Backend-Routen liegen unter `/contao/prosearch/wallet/{credentialId}/*`. Die bisherigen Routen unter
+  `/contao/prosearch/embeddings/*` bleiben als Kompatibilitätswege mit ihren bisherigen Berechtigungen bestehen.
+- Keine Schema-Migration für den Wallet-Umbau: `tl_ps_embedding` bleibt Vektorcache. Verschlüsselte Zugangsdaten
+  und gespeicherte Rechte in `tl_search_credentials`, `tl_user` und `tl_user_group` behalten ihre Feldnamen und Werte.
+  Nach dem Deploy den Contao-Produktionscache neu aufbauen. Dieser Umbau führt keine Chat-Funktion ein.
+
+### Konfiguration
+
+```yaml
+# config/config.yaml (alle Werte optional)
+alnv_pro_search_indexer_contao_adapter:
+    embeddings:
+        api_url: '%env(BLUEBOT_API_URL)%'     # Standard https://api.bluebot.de; pro Installation in den Zugangsdaten überschreibbar
+        verify_tls: '%env(bool:BLUEBOT_VERIFY_TLS)%'
+        secret: '%env(PROSEARCH_SECRET_KEY)%' # leer = kernel.secret
+        model: Qwen3-Embedding-8B
+        dimensions: 1024                      # 32–4096 (Matryoshka); Zugangsdaten: 256/512/1024/2048/4096
+        batch_size: 25                        # max. 25 (OVH-Limit)
+        max_request_tokens: 30000
+        timeout_indexing: 30.0
+        timeout_query: 1.5                    # danach BM25
+        query_cache_ttl: 86400
+        query_instruction: 'Given a web search query, retrieve relevant passages that answer the query'
+        hybrid_k: 50                          # k der k-NN-Teilabfrage
+        cache_orphan_days: 30                 # verwaiste Vektoren im Cron IndexMaintenance löschen
+        terms_url: ''                         # Links im Registrierungsformular
+        privacy_url: ''
+```
+
+Pro Installation (Zugangsdaten): bluebot-URL, Dimensionen, beide Keys, Gewichtung (Standard 0,7) und optionaler
+Mindestscore. **Dimensionen:** Der Parameter `dimensions` wirkt bei bluebot/OVH (getestet: die API liefert 1024
+Werte, identisch mit 4096 gekürzt und neu L2-normalisiert, Kosinus = 1,0). 1024 spart ¾ des Speichers gegenüber
+4096 bei kaum geringerer Qualität. Eine Änderung erfordert `prosearch:index:rebuild`; bis dahin sucht der Index nur
+mit BM25 (wird in Backend und `prosearch:index:status` angezeigt).
+
+### Kostenbeispiel
+
+Preis 0,15 € netto pro 1 Mio. Tokens. Theater-Website mit 34 Dokumenten / 173 Chunks: Ersteinbettung 102 357
+abgerechnete Tokens = **0,015 €** (gemessenes Verhältnis zum eingebauten Tokenizer: 1,09). Eine Suchanfrage kostet
+rund 24 Tokens (mit Instruktion) = 0,0000036 €; 1 Mio. Suchen ohne Cache-Treffer ≈ 3,60 €. Das kleinste Paket
+(10 €, 12 Monate gültig) reicht für eine solche Seite um ein Vielfaches – nicht verbrauchtes Guthaben verfällt nach
+12 Monaten.
+
+### Datenschutz
+
+Zur Erzeugung der Embeddings werden **Seiteninhalte (Chunks) und Suchanfragen** an bluebot AI Cloud und von dort
+an OVHcloud AI Endpoints (EU) übertragen; laut bluebot werden Inhalte dort nicht gespeichert. In der
+Datenschutzerklärung erwähnen und einen AVV mit bluebot abschließen. Lokal werden Suchanfragen nicht im Klartext
+gecacht (nur der Hash als Schlüssel), die API-Keys liegen verschlüsselt (libsodium secretbox, Präfix `enc:v1:`) in
+`tl_search_credentials` (auch in Versionen nur verschlüsselt) und erscheinen nie in Logs oder Exceptions.
+
+### Fehlerbehebung
+
+| Symptom | Ursache / Lösung |
+|---|---|
+| Suchmodus im Protokoll immer „Volltext“ | Embeddings aus, Such-Key fehlt bzw. gleich dem Index-Key, Proxy ohne Hybrid-Support oder Index ohne Vektorfeld → `prosearch:index:status` |
+| Status „Fallback“ häufig | Guthaben leer, Rate-Limit des Such-Keys zu niedrig oder bluebot langsamer als `timeout_query` → Log (`ProSearch: search query could not be embedded …`) |
+| „Vector field can not be added“ im System-Log | Index ohne `index.knn` → `prosearch:index:rebuild` |
+| „API-Key kann nicht entschlüsselt werden“ | `PROSEARCH_SECRET_KEY`/`APP_SECRET` geändert → Keys neu eintragen |
+| Dokumente bleiben `pending` | Guthaben aufladen; Nachholen erfolgt per Cron oder Button „Jetzt nachholen“ im Modul |
+
+### Manueller End-to-End-Test
+
+bluebot lokal (`php -S 127.0.0.1:8010 -t public`, Paddle-Sandbox), ProSearch-Proxy lokal (Port 8000), OpenSearch 3 mit
+k-NN/Neural Search. In den Zugangsdaten `bluebotUrl = http://127.0.0.1:8010`. Testfälle: Konto anlegen und
+bestätigen, Indexierung (`prosearch:index:sync`, Vektoren im Mapping/Dokument), hybride Suche („Karten für Kinder“
+findet Familienstücke ohne gemeinsames Stichwort), Fallback bei leerem Guthaben (Suchmodus „Fallback“, Dokumente
+`pending`), Kauf eines Pakets (Checkout, Statusabfrage, automatisches Nachholen).
+
 ## Architektur ab Version 4: ProSearch-Proxy
 
 Das Adapter-Bundle verbindet sich **nicht mehr direkt** mit OpenSearch oder Elasticsearch. Alle Index-, Dokument-
@@ -493,13 +653,15 @@ Der Proxy hat kein Contao-Manager-Plugin, die Contao-Installation registriert ih
 |---|---|---|
 | `psCreateMapping` | unverändert | `(array &$params, array $options, object $context)` – Mapping vor dem Anlegen ändern |
 | `psParseSearchResults` | unverändert, dritter Parameter erweitert | `(array $results, array $options, object $context): array` – `$context` ist der `ProSearchController` (XHR; bis 4.0 `ElasticsearchController`) oder das Modul (serverseitiges Rendern nach POST) |
-| `psProxySearchRequest` | **neu** | `(array &$request, array $keywords, array $options, string $mode)` – Proxy-Request (Profil, Filter, Strategien) ändern |
+| `psProxySearchRequest` | **neu** | `(array &$request, array $keywords, array $options, string $mode)` – Proxy-Request (Profil, Filter, Strategien) ändern; enthält bei hybrider Suche `params.vector` und `params.hybrid` |
+| `psEmbeddingQuery` | **neu** | `(string $text, string $query): string` – Text der Suchanfrage vor dem Embedding anpassen |
 | `psSearchQuery`, `psAutoCompilation` | **entfallen** (Deprecation-Hinweis) | Erhielten rohe Query-DSL; die Queries baut jetzt der Proxy. Ersatz: `psProxySearchRequest` oder ein `SearchBodyEvent`-Listener im Proxy |
 
 ### PHP-API
 
 Neue Services (öffentlich, per `System::getContainer()->get()` erreichbar): `Proxy\ProxyClient`,
 `Proxy\LicenseProvider`, `Search\IndexingService`, `Search\SearchService`, `Search\MappingFactory`,
+`Embedding\EmbeddingSettings`, `Bluebot\BluebotSettings`, `Bluebot\BluebotAccount`, `Bluebot\BluebotClient`,
 `Search\DocumentFactory`, `Search\IndexNameResolver`. Die bisherigen Einstiegspunkte
 (`(new Adapter())->getInstance($options)->indexDocuments($id)`, `->search()`, `->deleteIndex()`, `->getAnalyzer()` …)
 funktionieren weiter und delegieren an diese Services; `Adapter\Elasticsearch`, `Adapter\Opensearch`,
@@ -516,7 +678,11 @@ zu 3.x, Domain-Auswahl, CLI), Abbildung der Adapter-Optionen auf den Proxy-Reque
 Frontend-Templates, Mapping, Rate-Limit-Retry beim Indexieren, Zeiträume des Such-Dashboards (Presets,
 Vorzeitraum, Sommer-/Winterzeit, Validierung), Auffächern der Altdaten, CSRF-Prüfung der Such-Endpunkte (Header/Body,
 leeres Token), Ergebnis-Rendering (Kategorien, Reihenfolge, Escaping, „Mehr laden“) und das Einbinden der
-Kompatibilitätsschicht für alte Templates.
+Kompatibilitätsschicht für alte Templates. Embeddings: bluebot-Client (Erfolg, 402, 429 + Retry-After, 401, Timeout,
+Idempotency-Key, keine Keys in Meldungen), Provider (Batches, Dimensionen, Kürzen + Normalisieren, Instruktion,
+getrennte Keys), Query-Cache und Fallbacks, Vektorformat, Verschlüsselung, Mapping mit Vektorfeld, Payload mit
+Vektoren, hybride Suche im `SearchService` (Vektor im Request, Fallbacks, Cursor, kein Embedding bei Autocomplete) und
+die Paket-Empfehlung; als Integrationstest die Queue mit Embeddings (Cache, Batches, 402 → `pending`, Nachholen).
 
 Die Integrationstests (Dashboard-SQL, Logger, CSV-Export, Migration von `tl_search_stats` gegen MySQL/MariaDB) laufen
 nur mit einer Server-URL. Sie legen je Test eine Wegwerf-Datenbank `ps_stats_test_<zufall>` an und löschen sie danach

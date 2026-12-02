@@ -77,3 +77,10 @@ $GLOBALS['TL_LANG']['tl_indices']['sync_states'] = [
     'done' => 'übertragen',
     'failed' => 'fehlgeschlagen'
 ];
+
+$GLOBALS['TL_LANG']['tl_indices']['embedding_status'] = ['Embeddings', 'Vektoren der Chunks: übertragen oder ausstehend (z. B. kein Guthaben, wird automatisch nachgeholt).'];
+$GLOBALS['TL_LANG']['tl_indices']['embedding_states'] = [
+    '' => '–',
+    'done' => 'Embeddings übertragen',
+    'pending' => 'Embeddings ausstehend'
+];

@@ -45,6 +45,11 @@ class EngineCapabilities
         return $this->get()->supportsChunks;
     }
 
+    public function supportsHybrid(): bool
+    {
+        return $this->get()->supportsHybrid;
+    }
+
     /**
      * Detects the engine again and stores the result in the credentials.
      */
@@ -63,6 +68,7 @@ class EngineCapabilities
                 $now,
                 $engine['reachable'] ? '' : (string)($engine['error'] ?? 'The search engine is not reachable.'),
                 $connection,
+                $engine['reachable'] && $engine['supports']['vectors'] && ($engine['supports']['hybrid'] ?? false),
             );
         } catch (ProxyException $e) {
             $state = EngineState::unknown($e->getMessage(), $now, $connection);
@@ -106,7 +112,13 @@ class EngineCapabilities
         }
 
         try {
-            $this->connection->update('tl_search_credentials', $state->toCredentials(), ['id' => (int)$credentials['id']]);
+            try {
+                $this->connection->update('tl_search_credentials', $state->toCredentials(), ['id' => (int)$credentials['id']]);
+            } catch (\Throwable $e) {
+                // column of a newer version not created yet (database update pending)
+                $this->connection->update('tl_search_credentials', array_diff_key($state->toCredentials(), ['engineHybrid' => true]), ['id' => (int)$credentials['id']]);
+            }
+
             $this->licenseProvider->reset();
         } catch (\Throwable $e) {
             // columns not yet created (database update pending): keep the result in memory only

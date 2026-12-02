@@ -2,13 +2,6 @@
 
 use Contao\DC_Table;
 
-/**
- * Search statistics: one row per front end search (Stats\SearchStatsLogger). Replaces tl_search_stats since 4.0;
- * the old per-term counters are expanded into single rows by Migration\MergeSearchStatsMigration (legacy = '1').
- *
- * Back end module "Suchprotokoll" (do=stats): list, single delete, CSV export and "clear" (key callbacks in
- * Stats\SearchStatsLogActions, protected by the request token). Analytics: back end module "Dashboard".
- */
 $GLOBALS['TL_DCA']['tl_search_stats_log'] = [
     'config' => [
         'dataContainer' => DC_Table::class,
@@ -19,7 +12,6 @@ $GLOBALS['TL_DCA']['tl_search_stats_log'] = [
         'sql' => [
             'keys' => [
                 'id' => 'primary',
-                // Covering indexes: time ranges (dashboard periods, back end list) and grouping per term
                 'tstamp,keyword,hits,clicks,legacy' => 'index',
                 'keyword,tstamp,hits,clicks' => 'index'
             ]
@@ -44,7 +36,6 @@ $GLOBALS['TL_DCA']['tl_search_stats_log'] = [
                 'href' => 'key=export&amp;mode=log',
                 'icon' => 'theme_export.svg'
             ],
-            // Not "clear": the operation name becomes a CSS class, and Contao's ".clear" utility class hides the link
             'clear_log' => [
                 'href' => 'key=clear',
                 'icon' => 'delete.svg',
@@ -97,6 +88,11 @@ $GLOBALS['TL_DCA']['tl_search_stats_log'] = [
             'filter' => true,
             'inputType' => 'checkbox',
             'sql' => "char(1) NOT NULL default ''"
+        ],
+        'mode' => [
+            'filter' => true,
+            'reference' => &$GLOBALS['TL_LANG']['tl_search_stats_log']['modes'],
+            'sql' => "varchar(16) NOT NULL default ''"
         ]
     ]
 ];

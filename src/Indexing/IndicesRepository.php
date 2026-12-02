@@ -10,6 +10,7 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\ParameterType;
 
 class IndicesRepository
 {
@@ -284,16 +285,55 @@ class IndicesRepository
 
         $result = [];
         $rows = $this->connection->iterateAssociative(
-            'SELECT pid, sorting, text, token_count FROM ' . self::CHUNK_TABLE . ' WHERE pid IN (?) ORDER BY pid, sorting',
+            'SELECT pid, sorting, text, token_count, hash FROM ' . self::CHUNK_TABLE . ' WHERE pid IN (?) ORDER BY pid, sorting',
             [$ids],
             [ArrayParameterType::INTEGER],
         );
 
         foreach ($rows as $row) {
-            $result[(int)$row['pid']][] = ['text' => (string)$row['text'], 'position' => (int)$row['sorting'], 'token_count' => (int)$row['token_count']];
+            $result[(int)$row['pid']][] = ['text' => (string)$row['text'], 'position' => (int)$row['sorting'], 'token_count' => (int)$row['token_count'], 'hash' => (string)$row['hash']];
         }
 
         return $result;
+    }
+
+    /**
+     * Embedding state of transferred documents: '' (no embeddings), "done" or "pending" (sent without
+     * vectors, caught up by EmbeddingRecovery).
+     *
+     * @param array<int, string> $states id => state
+     */
+    public function setEmbeddingStatus(array $states): void
+    {
+        foreach (array_keys(array_flip(array_values($states))) as $state) {
+            $ids = array_keys(array_filter($states, static fn(string $s): bool => $s === (string)$state));
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $this->connection->executeStatement(
+                    'UPDATE ' . self::TABLE . ' SET embedding_status=? WHERE id IN (?)',
+                    [(string)$state, $batch],
+                    [ParameterType::STRING, ArrayParameterType::INTEGER],
+                );
+            }
+        }
+    }
+
+    /**
+     * Active, transferred documents whose embeddings are missing.
+     *
+     * @return list<int>
+     */
+    public function findPendingEmbeddings(int $limit = 500, ?int $rootId = null): array
+    {
+        return array_map('intval', $this->connection->fetchFirstColumn(
+            'SELECT id FROM ' . self::TABLE . " WHERE embedding_status='pending' AND state=? AND sync_status=?" . (null !== $rootId ? ' AND rootId=' . (int)$rootId : '') . ' ORDER BY id LIMIT ' . max(1, $limit),
+            [States::ACTIVE, SyncStatus::DONE],
+        ));
+    }
+
+    public function countPendingEmbeddings(): int
+    {
+        return (int)$this->connection->fetchOne('SELECT COUNT(*) FROM ' . self::TABLE . " WHERE embedding_status='pending' AND state=?", [States::ACTIVE]);
     }
 
     /**

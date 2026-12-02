@@ -4,10 +4,10 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\Indices
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Categories;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\SyncStatus;
-use Contao\MemberGroupModel;
 use Contao\DataContainer;
 use Contao\DC_Table;
 use Contao\Input;
+use Contao\MemberGroupModel;
 
 $GLOBALS['TL_DCA']['tl_indices'] = [
     'config' => [
@@ -22,7 +22,8 @@ $GLOBALS['TL_DCA']['tl_indices'] = [
                 'id' => 'primary',
                 'url_hash' => 'unique',
                 'sync_status,sync_next_at' => 'index',
-                'sync_claim' => 'index'
+                'sync_claim' => 'index',
+                'embedding_status' => 'index'
             ]
         ]
     ],
@@ -36,7 +37,6 @@ $GLOBALS['TL_DCA']['tl_indices'] = [
         'label' => [
             'fields' => ['last_indexed', 'title', 'url', 'state', 'sync_status', 'chunk_count'],
             'showColumns' => true,
-            // column "Suchindex": check mark, pending (gray) or failed (red), see IndicesListener::listLabel()
             'label_callback' => [IndicesListener::class, 'listLabel']
         ],
         'global_operations' => [
@@ -183,7 +183,6 @@ $GLOBALS['TL_DCA']['tl_indices'] = [
         'chunk_count' => [
             'sql' => ['type' => 'integer', 'notnull' => true, 'unsigned' => true, 'default' => 0]
         ],
-        // transfer queue (see Indexing\Queue\IndexQueue)
         'revision' => [
             'sql' => ['type' => 'integer', 'notnull' => true, 'unsigned' => true, 'default' => 0]
         ],
@@ -212,6 +211,11 @@ $GLOBALS['TL_DCA']['tl_indices'] = [
         ],
         'synced_index' => [
             'sql' => "varchar(255) NOT NULL default ''"
+        ],
+        'embedding_status' => [
+            'filter' => true,
+            'reference' => &$GLOBALS['TL_LANG']['tl_indices']['embedding_states'],
+            'sql' => "varchar(16) NOT NULL default ''"
         ],
         'last_indexed' => [
             'flag' => 6,

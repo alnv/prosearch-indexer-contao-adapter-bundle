@@ -12,17 +12,6 @@ use Psr\Log\LoggerInterface;
 use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
-/**
- * The only connection of the adapter to the search infrastructure: a client for the REST API (v1)
- * of alnv/prosearch-proxy-bundle. The adapter never talks to OpenSearch/Elasticsearch.
- *
- * Proxy URL and API key are resolved on every request:
- *  1. back end "Zugangsdaten" (tl_search_credentials.proxyUrl / proxyApiKey), if filled in,
- *  2. otherwise the bundle configuration (PROSEARCH_PROXY_URL / PROSEARCH_PROXY_API_KEY).
- *
- * The license identifier is transmitted in the X-ProSearch-License header (never in the URL), the
- * optional API key in X-Api-Key. Both are never logged.
- */
 class ProxyClient
 {
     public const string LICENSE_HEADER = 'X-ProSearch-License';
@@ -34,9 +23,6 @@ class ProxyClient
     private readonly string $defaultBaseUrl;
     private readonly string $defaultApiKey;
 
-    /**
-     * Scoped HTTP client of the last resolved connection (rebuilt when URL or API key change).
-     */
     private ?HttpClientInterface $scopedClient = null;
     private string $scopedClientKey = '';
 
@@ -54,36 +40,21 @@ class ProxyClient
         $this->defaultApiKey = $apiKey;
     }
 
-    /**
-     * Copy of this client bound to a fixed connection, e.g. to check values entered in the back end
-     * before they are saved.
-     */
     public function withConnection(string $baseUrl, #[\SensitiveParameter] string $apiKey = ''): self
     {
         return new self($this->client, self::normalizeBaseUrl($baseUrl), $apiKey ?: $this->defaultApiKey, $this->verifyTls, $this->timeout, $this->logger);
     }
 
-    /**
-     * Effective proxy base URL (without /api/v1).
-     */
     public function getBaseUrl(): string
     {
         return $this->resolveConnection()['url'];
     }
 
-    /**
-     * Where the effective URL comes from: self::SOURCE_CREDENTIALS or self::SOURCE_CONFIG.
-     */
     public function getConnectionSource(): string
     {
         return $this->resolveConnection()['source'];
     }
 
-    /**
-     * "https://proxy.example.org/api/v1/" → "https://proxy.example.org".
-     *
-     * @throws \InvalidArgumentException if the value is not an absolute http(s) URL or contains credentials
-     */
     public static function normalizeBaseUrl(string $url): string
     {
         $url = rtrim(trim($url), '/');
@@ -204,16 +175,6 @@ class ProxyClient
         return $this->request('POST', 'api/v1/indices/' . rawurlencode($index) . '/search/' . rawurlencode($strategy), $request, $license);
     }
 
-    /**
-     * Product, version and features of the search engine behind the proxy.
-     *
-     * Proxies without the engine endpoint (before 4.0) are answered from the health check: chunk
-     * support is then derived from product and version (OpenSearch >= 3), vectors are unknown (false).
-     *
-     * @return array{product: string, version: string, reachable: bool, supports: array{nested: bool, chunks: bool, vectors: bool}, error: string|null}
-     * @throws ProxyException when the proxy is unreachable
-     *
-     */
     public function engine(bool $refresh = false): array
     {
         try {
@@ -243,6 +204,8 @@ class ProxyClient
                 'nested' => (bool)($supports['nested'] ?? false),
                 'chunks' => (bool)($supports['chunks'] ?? false),
                 'vectors' => (bool)($supports['vectors'] ?? false),
+                // proxies before the hybrid search do not report it: BM25 only
+                'hybrid' => (bool)($supports['hybrid'] ?? false),
             ],
             'error' => isset($data['error']) && '' !== (string)$data['error'] ? (string)$data['error'] : null,
         ];
@@ -264,6 +227,7 @@ class ProxyClient
                 'nested' => $valid,
                 'chunks' => $valid && 'opensearch' === $product && (int)$version >= 3,
                 'vectors' => false,
+                'hybrid' => false,
             ],
             'error' => $backend['error'] ?? null,
         ];

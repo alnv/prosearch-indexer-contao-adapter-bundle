@@ -44,8 +44,94 @@ services:
     public: true
     arguments:
       $profile: '%prosearch_adapter.proxy.search_profile%'
-      # proxy capabilities (synonym support), cached for an hour
+      # proxy capabilities (synonym/hybrid support), cached for an hour
       $cache: '@?cache.app'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Security\SecretBox:
+    arguments:
+      $secret: '%prosearch_adapter.embeddings.secret%'
+      $fallbackSecret: '%kernel.secret%'
+
+  # Access to bluebot AI Cloud (chat AI and embeddings): URL, encrypted API keys, legal URLs
+  Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotSettings:
+    public: true
+    arguments:
+      $apiUrl: '%prosearch_adapter.embeddings.api_url%'
+      $termsUrl: '%prosearch_adapter.embeddings.terms_url%'
+      $privacyUrl: '%prosearch_adapter.embeddings.privacy_url%'
+      $logger: '@?monolog.logger.contao.error'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings:
+    public: true
+    arguments:
+      $model: '%prosearch_adapter.embeddings.model%'
+      $dimensions: '%prosearch_adapter.embeddings.dimensions%'
+      $batchSize: '%prosearch_adapter.embeddings.batch_size%'
+      $maxRequestTokens: '%prosearch_adapter.embeddings.max_request_tokens%'
+      $timeoutIndexing: '%prosearch_adapter.embeddings.timeout_indexing%'
+      $timeoutQuery: '%prosearch_adapter.embeddings.timeout_query%'
+      $queryCacheTtl: '%prosearch_adapter.embeddings.query_cache_ttl%'
+      $queryInstruction: '%prosearch_adapter.embeddings.query_instruction%'
+      $hybridK: '%prosearch_adapter.embeddings.hybrid_k%'
+      $cacheOrphanDays: '%prosearch_adapter.embeddings.cache_orphan_days%'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotClient:
+    public: true
+    arguments:
+      $client: '@http_client'
+      $verifyTls: '%prosearch_adapter.embeddings.verify_tls%'
+      $timeout: '%prosearch_adapter.embeddings.timeout_indexing%'
+      $logger: '@?logger'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingService:
+    arguments:
+      $queryCache: '@?cache.app'
+      $logger: '@?logger'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingCache:
+    public: true
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingPricing:
+    public: true
+    arguments:
+      $cache: '@?cache.app'
+      $logger: '@?logger'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingBlocker:
+    public: true
+    arguments:
+      $logger: '@?monolog.logger.contao.error'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingRecovery:
+    public: true
+    arguments:
+      $cache: '@?cache.app'
+      $logger: '@?logger'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\IndexVectorInspector:
+    public: true
+    arguments:
+      $cache: '@?cache.app'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\PackageRecommender: ~
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotAccount:
+    public: true
+    arguments:
+      $cache: '@?cache.app'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\WalletService:
+    arguments:
+      $cache: '@?cache.app'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\EmbeddingCredentialsListener:
+    public: true
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Controller\Backend\EmbeddingsController:
+    public: true
+    arguments:
+      $tokenManager: '@contao.csrf.token_manager'
+      $csrfTokenName: '%contao.csrf_token_name%'
 
   # Search statistics (tl_search_stats_log) and dashboard
   Alnv\ProSearchIndexerContaoAdapterBundle\Stats\SearchStatsRepository: ~
@@ -131,6 +217,7 @@ services:
       $batchSize: '%prosearch_adapter.queue.batch_size%'
       $maxRequestBytes: '%prosearch_adapter.queue.max_request_bytes%'
       $retryDelay: '%prosearch_adapter.queue.retry_delay%'
+      $optionsFactory: null
 
   Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\EngineCapabilities:
     public: true
@@ -162,12 +249,14 @@ services:
     arguments:
       $timeLimit: '%prosearch_adapter.queue.cron_time_limit%'
       $enabled: '%prosearch_adapter.queue.cron_enabled%'
+      $logger: '@?logger'
     tags:
       - { name: contao.cronjob, interval: minutely }
 
   Alnv\ProSearchIndexerContaoAdapterBundle\Cron\IndexMaintenance:
     arguments:
       $logger: '@?logger'
+      $embeddingOrphanDays: '%prosearch_adapter.embeddings.cache_orphan_days%'
     tags:
       - { name: contao.cronjob, interval: daily }
 

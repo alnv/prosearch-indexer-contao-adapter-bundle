@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Search;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\IndexVectorInspector;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Logger;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
@@ -26,6 +27,11 @@ class IndexingService
 
     private array $preparedIndices = [];
 
+    /**
+     * @var array<string, bool> index => vector field matches the embedding configuration
+     */
+    private array $vectorIndices = [];
+
     public function __construct(
         private readonly ProxyClient       $proxy,
         private readonly LicenseProvider   $licenseProvider,
@@ -35,6 +41,7 @@ class IndexingService
         private readonly ?LoggerInterface  $contaoLogger = null,
         private readonly int               $maxRateLimitWait = 15,
         private readonly ?IndexSchemaResolver $schemaResolver = null,
+        private readonly ?IndexVectorInspector $vectorInspector = null,
     )
     {
     }
@@ -111,33 +118,105 @@ class IndexingService
         $this->ensuredIndices[$index] = true;
     }
 
-    public function ensureIndex(string $license, string $index, array $options, bool $chunks, bool $vectors = false): bool
+    /**
+     * Creates the index or completes its mapping. Returns whether chunks can be transferred; with
+     * $embedding (model + dimensions) the vector field is created/added as well, see {@see hasVectors()}.
+     *
+     * @param array{model: string, dimensions: int, space_type?: string}|null $embedding
+     */
+    public function ensureIndex(string $license, string $index, array $options, bool $chunks, bool $vectors = false, ?array $embedding = null): bool
     {
-        $key = $index . '|' . ($chunks ? 'c' : '') . ($vectors ? 'v' : '');
+        $embedding = $chunks && $vectors ? $embedding : null;
+        $key = $index . '|' . ($chunks ? 'c' : '') . ($vectors ? 'v' : '') . (null !== $embedding ? 'e' . $embedding['dimensions'] . ':' . $embedding['model'] : '');
 
         if (isset($this->preparedIndices[$key])) {
             return $this->preparedIndices[$key];
         }
 
-        $params = $this->mappingFactory->create($index, $options, null, $chunks, $vectors);
+        $params = $this->mappingFactory->create($index, $options, null, $chunks, $vectors, $embedding);
         $result = $this->proxy->createIndex($license, $params['index'], $params['body']);
         $this->ensuredIndices[$index] = true;
         $ready = $chunks;
+        $this->vectorIndices[$index] = false;
 
         if ($result['created'] ?? false) {
             // searches read the analyzer of the new index from its mapping
             $this->schemaResolver?->forget($params['index']);
-            $this->log('Mapping for Index ' . $params['index'] . ' was created' . ($chunks ? ' (with chunks).' : '.'));
+            $this->vectorInspector?->forget($params['index']);
+            $this->log('Mapping for Index ' . $params['index'] . ' was created' . ($chunks ? ' (with chunks' . (null !== $embedding ? ' and vectors' : '') . ').' : '.'));
 
             // the proxy removes the chunk mapping if its engine does not support chunks
             if (!empty($result['warnings'])) {
                 $ready = false;
             }
+
+            $this->vectorIndices[$index] = $ready && null !== $embedding;
         } elseif ($chunks) {
             $ready = $this->addChunkMapping($license, $index, $params['body']['mappings']['properties']);
+
+            if ($ready && null !== $embedding) {
+                $this->vectorIndices[$index] = $this->addVectorMapping($license, $index, $embedding);
+            }
         }
 
         return $this->preparedIndices[$key] = $ready;
+    }
+
+    /**
+     * The index has a vector field matching the embedding configuration (after {@see ensureIndex()}).
+     */
+    public function hasVectors(string $index): bool
+    {
+        return $this->vectorIndices[$index] ?? false;
+    }
+
+    /**
+     * Adds the vector field to an existing index with nested chunks (possible if the index was created
+     * with index.knn = true, i.e. on a k-NN cluster by ProSearch 4). A field with other dimensions or
+     * another model can not be changed: the index has to be rebuilt.
+     *
+     * @param array{model: string, dimensions: int, space_type?: string} $embedding
+     */
+    private function addVectorMapping(string $license, string $index, array $embedding): bool
+    {
+        $mapping = $this->proxy->getMapping($license, $index);
+        $state = IndexVectorInspector::evaluate($mapping, (string)$embedding['model'], (int)$embedding['dimensions']);
+
+        if (IndexVectorInspector::STATE_READY === $state['state']) {
+            return true;
+        }
+
+        if (IndexVectorInspector::STATE_MISMATCH === $state['state']) {
+            Logger::set('ProSearch: index ' . $index . ': ' . $state['message'], LogLevel::ERROR, __METHOD__);
+
+            return false;
+        }
+
+        $meta = \is_array($mapping['_meta'] ?? null) ? $mapping['_meta'] : [];
+        $meta['prosearch'] = (\is_array($meta['prosearch'] ?? null) ? $meta['prosearch'] : []) + ['schema' => 2];
+        $meta['prosearch']['embedding'] = MappingFactory::embeddingMeta($embedding);
+
+        try {
+            $result = $this->proxy->updateMapping($license, $index, [
+                'properties' => ['chunks' => ['type' => 'nested', 'properties' => ['embedding' => $this->mappingFactory->getVectorMapping((int)$embedding['dimensions'], (string)($embedding['space_type'] ?? 'cosinesimil'))]]],
+                '_meta' => $meta,
+            ]);
+        } catch (ProxyException $e) {
+            // "Cannot set modelId or method parameters when index.knn setting is false": index created without k-NN
+            Logger::set('ProSearch: the vector field can not be added to index ' . $index . ' (' . $e->getMessage() . '). Rebuild the index ("prosearch:index:rebuild") to use the hybrid search; until then it is searched with BM25 only.', LogLevel::ERROR, __METHOD__);
+
+            return false;
+        } finally {
+            $this->vectorInspector?->forget($index);
+        }
+
+        if (!empty($result['warnings'])) {
+            return false;
+        }
+
+        $this->log('Vector field (' . $embedding['dimensions'] . ' dimensions) added to index ' . $index . '.');
+
+        return true;
     }
 
     /**
@@ -180,8 +259,9 @@ class IndexingService
 
     public function forgetIndex(string $index): void
     {
-        unset($this->ensuredIndices[$index]);
+        unset($this->ensuredIndices[$index], $this->vectorIndices[$index]);
         $this->schemaResolver?->forget($index);
+        $this->vectorInspector?->forget($index);
 
         foreach (array_keys($this->preparedIndices) as $key) {
             if (str_starts_with($key, $index . '|')) {

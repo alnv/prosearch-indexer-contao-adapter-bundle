@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Cron;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingCache;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Categories;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\Queue\IndexQueue;
@@ -21,6 +22,8 @@ class IndexMaintenance
         private readonly EngineCapabilities $engine,
         private readonly LicenseProvider    $licenseProvider,
         private readonly ?LoggerInterface   $logger = null,
+        private readonly ?EmbeddingCache    $embeddingCache = null,
+        private readonly int                $embeddingOrphanDays = 30,
     )
     {
     }
@@ -33,6 +36,20 @@ class IndexMaintenance
 
         if ($orphans > 0) {
             $this->logger?->info(\sprintf('ProSearch: %d orphaned chunks removed.', $orphans));
+        }
+
+        // vectors of texts that no longer occur in any chunk (kept for a while: texts often come back)
+        if (null !== $this->embeddingCache) {
+            try {
+                $removed = $this->embeddingCache->deleteOrphans($this->embeddingOrphanDays);
+
+                if ($removed > 0) {
+                    $this->logger?->info(\sprintf('ProSearch: %d unused embeddings removed.', $removed));
+                }
+            } catch (\Throwable $e) {
+                // table not created yet (database update pending)
+                $this->logger?->notice('ProSearch: unused embeddings could not be removed: ' . $e->getMessage());
+            }
         }
 
         if ($this->licenseProvider->hasCredentials()) {

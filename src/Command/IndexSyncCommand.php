@@ -82,6 +82,16 @@ class IndexSyncCommand extends Command
             ['Chunks sent' => $report->chunksSent],
         );
 
+        if ($report->embeddingsRequested + $report->embeddingsFromCache + $report->embeddingsPending > 0) {
+            $io->definitionList(
+                ['Embeddings requested' => $report->embeddingsRequested],
+                ['Embeddings from cache' => $report->embeddingsFromCache],
+                ['Embedding tokens' => $report->embeddingTokens],
+                ['Embedding cost (net)' => null === $report->embeddingCost ? 'unknown' : number_format($report->embeddingCost, 4, ',', '.') . ' EUR'],
+                ['Documents without (complete) vectors' => $report->embeddingsPending],
+            );
+        }
+
         $stats = $this->queue->statistics();
         $io->text(\sprintf('Queue: %d pending (%d due), %d failed, %d done.', $stats['pending'], $stats['due'], $stats['failed'], $stats['done']));
 

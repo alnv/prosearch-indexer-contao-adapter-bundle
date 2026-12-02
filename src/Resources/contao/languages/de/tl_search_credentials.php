@@ -36,3 +36,38 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['cert'] = ['Cert-Path', ''];
 $GLOBALS['TL_LANG']['tl_search_credentials']['edit'] = ['Bearbeiten', 'Datensatz ID %s bearbeiten'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['delete'] = ['Löschen', 'Datensatz ID %s löschen'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['show'] = ['Details', 'Details des Datensatzes ID %s anzeigen'];
+
+// Embeddings / hybrid search (bluebot AI Cloud)
+$GLOBALS['TL_LANG']['tl_search_credentials']['embeddings_legend'] = 'Embeddings / Hybride Suche';
+$GLOBALS['TL_LANG']['tl_search_credentials']['wallet_legend'] = 'Wallet (bluebot AI Cloud)';
+$GLOBALS['TL_LANG']['tl_search_credentials']['prosearch_wallet'] = ['Wallet öffnen', 'Wallet'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatus'] = ['Status', ''];
+$GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsEnabled'] = ['Hybride Suche mit Embeddings aktivieren', 'Chunks werden über bluebot AI Cloud (Qwen3-Embedding-8B, OVHcloud EU) eingebettet; jede Suche kombiniert Volltext (BM25) und Vektorsuche. Seiteninhalte und Suchanfragen werden dafür an bluebot übertragen (Datenschutzerklärung/AVV beachten).'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['bluebotUrl'] = ['bluebot-URL', 'Leer lassen für den Standard (BLUEBOT_API_URL). http ist nur für localhost erlaubt.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['embeddingDimensions'] = ['Dimensionen', 'Länge der Vektoren (Standard 1024). Eine Änderung erfordert einen Neuaufbau des Index (prosearch:index:rebuild).'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['bluebotApiKey'] = ['API-Key Indexierung', 'Key mit den Scopes inference:embedding, billing:read (Kaufen: billing:write, Such-Key erzeugen: keys:manage). Wird verschlüsselt gespeichert. Leer lassen, um den gespeicherten Key zu behalten.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['bluebotSearchApiKey'] = ['API-Key Suche', 'Eigener Key (Scope inference:embedding) für die Suchanfragen, damit eine laufende Indexierung das Rate-Limit der Suche nicht aufbraucht. Wird verschlüsselt gespeichert.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['hybridVectorWeight'] = ['Gewichtung Vektorsuche', 'Anteil der Vektorsuche am Gesamtscore (0–1, Standard 0.7 → BM25 0.3).'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['hybridMinScore'] = ['Mindestscore (optional)', 'Treffer unter diesem kombinierten Score (0–1) werden ausgeblendet, z. B. 0.2. Leer = keine Grenze.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['engineHybrid'] = ['Hybride Suche', 'k-NN- und Neural-Search-Plugin verfügbar (hybrid query, normalization processor).'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['bluebotKeyInvalid'] = 'Das ist kein gültiger bluebot-API-Key (sk_live_…).';
+$GLOBALS['TL_LANG']['tl_search_credentials']['weightInvalid'] = 'Bitte einen Wert zwischen 0 und 1 eingeben, z. B. 0.7.';
+$GLOBALS['TL_LANG']['tl_search_credentials']['minScoreInvalid'] = 'Bitte einen Wert zwischen 0 und 1 (z. B. 0.2) eingeben oder das Feld leer lassen.';
+$GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatusLabels'] = [
+    'off' => 'aus (nur Volltextsuche)',
+    'auth' => 'pausiert: API-Key abgelehnt',
+    'credit' => 'pausiert: kein Guthaben',
+    'indexOnly' => 'Indexierung aktiv, hybride Suche aus (Such-Key fehlt)',
+    'active' => 'aktiv',
+    'state' => 'Status',
+    'model' => 'Modell',
+    'engine' => 'Vektorsuche (Suchserver)',
+    'yesHybrid' => 'ja, hybride Suche verfügbar',
+    'noHybrid' => 'k-NN ja, hybride Suche nein (Proxy aktualisieren)',
+    'no' => 'nein',
+    'vectors' => 'Chunks mit Vektor',
+    'pending' => 'Dokumente mit ausstehenden Embeddings',
+    'dbUpdate' => 'Datenbank-Update ausstehend',
+    'message' => 'Letzter Fehler',
+    'module' => 'Embedding-Statistik und Warteschlange öffnen',
+];

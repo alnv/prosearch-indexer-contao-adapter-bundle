@@ -14,9 +14,9 @@ class Stats
     /**
      * @param array{keyword?: string, types?: array<mixed>} $arrKeywords result of Helpers\Keyword::setKeywords()
      */
-    public static function setKeyword($arrKeywords, $intHits, $strSource = ''): void
+    public static function setKeyword($arrKeywords, $intHits, $strSource = '', $strMode = ''): void
     {
-        static::logger()->log((string) ($arrKeywords['keyword'] ?? ''), (int) $intHits, (array) ($arrKeywords['types'] ?? []), (string) $strSource);
+        static::logger()->log((string) ($arrKeywords['keyword'] ?? ''), (int) $intHits, (array) ($arrKeywords['types'] ?? []), (string) $strSource, null, (string) $strMode);
     }
 
     /**

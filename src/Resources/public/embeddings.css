@@ -1,0 +1,314 @@
+/* ProSearch: back end module "Embeddings" (credit, usage, top-ups of bluebot AI Cloud). Uses the Contao theme variables → light and dark mode. */
+
+.ps-emb {
+    --ps-gap: 16px;
+    --ps-radius: var(--border-radius-lg, .75rem);
+    --ps-card: var(--content-bg, #fff);
+    --ps-line: var(--content-border, #e0e0e2);
+    --ps-soft: var(--panel-bg, #f3f3f5);
+    --ps-accent: var(--contao, #f47c00);
+    --ps-good: var(--green, #49840b);
+    --ps-bad: var(--red, #c7241f);
+    --ps-focus: var(--blue, #006494);
+    padding: 18px 15px 30px;
+    color: var(--text, #222);
+}
+
+.ps-emb *,
+.ps-emb *::before,
+.ps-emb *::after {
+    box-sizing: border-box;
+}
+
+.ps-emb [hidden] {
+    display: none !important;
+}
+
+.ps-emb a:focus-visible,
+.ps-emb button:focus-visible,
+.ps-emb input:focus-visible,
+.ps-emb select:focus-visible {
+    outline: 2px solid var(--ps-focus);
+    outline-offset: 2px;
+}
+
+.ps-emb__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--ps-gap);
+    margin-bottom: 12px;
+}
+
+.ps-emb__title {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.ps-emb__subtitle,
+.ps-emb__muted {
+    opacity: .85;
+}
+
+.ps-emb__subtitle {
+    margin: 4px 0 0;
+}
+
+.ps-emb__section {
+    margin: 0 0 var(--ps-gap);
+    padding: 16px 18px;
+    background: var(--ps-card);
+    border: 1px solid var(--ps-line);
+    border-radius: var(--ps-radius);
+}
+
+.ps-emb__section > h2 {
+    margin: 0 0 12px;
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+.ps-emb__section > h3 {
+    margin: 18px 0 8px;
+    font-size: .95rem;
+    font-weight: 600;
+}
+
+.ps-emb__tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 12px;
+}
+
+.ps-emb__tile {
+    padding: 12px 14px;
+    background: var(--ps-soft);
+    border-radius: var(--ps-radius);
+}
+
+.ps-emb__tile-label {
+    display: block;
+    font-size: .8rem;
+    opacity: .85;
+}
+
+.ps-emb__tile-value {
+    display: block;
+    margin-top: 4px;
+    font-size: 1.35rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.ps-emb__tile-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: .8rem;
+    opacity: .85;
+}
+
+.ps-emb__good {
+    color: var(--ps-good);
+}
+
+.ps-emb__bad {
+    color: var(--ps-bad);
+}
+
+.ps-emb__notice {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border-left: 4px solid var(--ps-accent);
+    background: var(--ps-soft);
+    border-radius: 4px;
+}
+
+.ps-emb__notice--error {
+    border-left-color: var(--ps-bad);
+}
+
+.ps-emb__notice--ok {
+    border-left-color: var(--ps-good);
+}
+
+.ps-emb__notice p {
+    margin: 0 0 6px;
+}
+
+.ps-emb__notice p:last-child {
+    margin-bottom: 0;
+}
+
+.ps-emb__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .85rem;
+}
+
+.ps-emb__table th,
+.ps-emb__table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--ps-line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.ps-emb__table th {
+    font-weight: 600;
+}
+
+.ps-emb__table .ps-emb__num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ps-emb__table-wrap {
+    overflow-x: auto;
+}
+
+.ps-emb__periods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.ps-emb__period[aria-pressed="true"] {
+    background: var(--ps-accent);
+    border-color: var(--ps-accent);
+    color: #fff;
+}
+
+.ps-emb__chart {
+    position: relative;
+    height: 260px;
+    margin-bottom: 12px;
+}
+
+.ps-emb__packages {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+}
+
+.ps-emb__package {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px 14px 14px;
+    border: 1px solid var(--ps-line);
+    border-radius: var(--ps-radius);
+    background: var(--ps-soft);
+}
+
+.ps-emb__package--recommended {
+    border: 2px solid var(--ps-accent);
+}
+
+.ps-emb__badge {
+    position: absolute;
+    top: -10px;
+    right: 12px;
+    padding: 1px 8px;
+    background: var(--ps-accent);
+    color: #fff;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 600;
+}
+
+.ps-emb__package-amount {
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.ps-emb__package .tl_submit {
+    margin-top: auto;
+}
+
+.ps-emb__calc {
+    margin: 12px 0 0;
+    font-size: .85rem;
+}
+
+.ps-emb__calc dt {
+    font-weight: 600;
+}
+
+.ps-emb__calc dd {
+    margin: 0 0 6px;
+}
+
+.ps-emb__form {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px 16px;
+    max-width: 900px;
+}
+
+.ps-emb__field label {
+    display: block;
+    margin-bottom: 3px;
+    font-weight: 600;
+    font-size: .85rem;
+}
+
+.ps-emb__field input[type="text"],
+.ps-emb__field input[type="email"],
+.ps-emb__field input[type="number"],
+.ps-emb__field select {
+    width: 100%;
+}
+
+.ps-emb__field--wide {
+    grid-column: 1 / -1;
+}
+
+.ps-emb__check {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.ps-emb__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.ps-emb__status {
+    min-height: 1.4em;
+    font-size: .85rem;
+}
+
+.ps-emb__fielderror {
+    display: block;
+    color: var(--ps-bad);
+    font-size: .8rem;
+}
+
+.ps-emb__package-status:empty {
+    display: none;
+}
+
+.ps-emb__package-status {
+    margin-top: auto;
+}
+
+.ps-emb__package-status + .tl_submit {
+    margin-top: 0;
+}
+
+.ps-emb__package-status:empty + .tl_submit {
+    margin-top: auto;
+}
+
+.ps-emb__package-status .ps-emb__notice {
+    margin: 0;
+}

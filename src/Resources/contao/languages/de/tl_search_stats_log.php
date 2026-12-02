@@ -38,3 +38,12 @@ $GLOBALS['TL_LANG']['tl_search_stats_log']['csv'] = [
     'first' => 'Erste Suche',
     'last' => 'Letzte Suche'
 ];
+
+$GLOBALS['TL_LANG']['tl_search_stats_log']['mode'] = ['Suchmodus', 'Hybrid (BM25 + Vektor), hybrid mit Vektor aus dem Cache oder Volltext als Fallback.'];
+$GLOBALS['TL_LANG']['tl_search_stats_log']['modes'] = [
+    '' => 'Volltext',
+    'bm25' => 'Volltext',
+    'hybrid' => 'Hybrid',
+    'hybrid_cached' => 'Hybrid (Cache)',
+    'fallback' => 'Volltext (Fallback)'
+];

@@ -77,3 +77,10 @@ $GLOBALS['TL_LANG']['tl_indices']['sync_states'] = [
     'done' => 'transferred',
     'failed' => 'failed'
 ];
+
+$GLOBALS['TL_LANG']['tl_indices']['embedding_status'] = ['Embeddings', 'Vectors of the chunks: transferred or pending (e.g. no credit, caught up automatically).'];
+$GLOBALS['TL_LANG']['tl_indices']['embedding_states'] = [
+    '' => '–',
+    'done' => 'embeddings transferred',
+    'pending' => 'embeddings pending'
+];

@@ -12,3 +12,6 @@ $GLOBALS['TL_LANG']['MOD']['stats'] = ['Search log', 'All searches, export and c
 $GLOBALS['TL_LANG']['FMD']['prosearch-modules'] = ['ProSearch', ''];
 $GLOBALS['TL_LANG']['FMD']['prosearch_type_ahead'] = ['ProSearch type ahead', 'Search field with suggestions (search terms or results)'];
 $GLOBALS['TL_LANG']['FMD']['prosearch'] = ['ProSearch', 'Search field with live results, category filter and "load more"'];
+
+$GLOBALS['TL_LANG']['MOD']['embeddings'] = ['Embeddings', 'Hybrid search: embedding status, usage and queue'];
+$GLOBALS['TL_LANG']['MOD']['prosearchwallet'] = ['Wallet', 'Wallet of the active licence: credit, top-ups and invoices'];

@@ -17,6 +17,8 @@ final class EngineState
         public readonly int    $checkedAt,
         public readonly string $error = '',
         public readonly string $connection = '',
+        /** k-NN and neural search (hybrid query + normalization processor) */
+        public readonly bool   $supportsHybrid = false,
     )
     {
     }
@@ -39,6 +41,7 @@ final class EngineState
             (int)($credentials['engineCheckedAt'] ?? 0),
             (string)($credentials['engineError'] ?? ''),
             (string)($credentials['engineConnection'] ?? ''),
+            '1' === (string)($credentials['engineHybrid'] ?? ''),
         );
     }
 
@@ -55,6 +58,7 @@ final class EngineState
             'engineCheckedAt' => $this->checkedAt,
             'engineError' => mb_substr($this->error, 0, 255),
             'engineConnection' => $this->connection,
+            'engineHybrid' => $this->supportsHybrid ? '1' : '',
         ];
     }
 

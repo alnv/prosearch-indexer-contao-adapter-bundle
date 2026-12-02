@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Command;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingCache;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\IndexVectorInspector;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\Queue\IndexQueue;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\SyncStatus;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\EngineCapabilities;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\LicenseProvider;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Search\IndexNameResolver;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -25,6 +30,12 @@ class IndexStatusCommand extends Command
         private readonly IndexQueue         $queue,
         private readonly EngineCapabilities $engine,
         private readonly Connection         $connection,
+        private readonly ?EmbeddingSettings $embeddingSettings = null,
+        private readonly ?EmbeddingCache    $embeddingCache = null,
+        private readonly ?IndexVectorInspector $vectorInspector = null,
+        private readonly ?IndexNameResolver $indexNames = null,
+        private readonly ?LicenseProvider   $licenseProvider = null,
+        private readonly ?IndicesRepository $repository = null,
     )
     {
         parent::__construct();
@@ -55,6 +66,8 @@ class IndexStatusCommand extends Command
             ['Chunks stored' => $stats['chunks']],
         );
 
+        $this->embeddingStatus($io, $engine->supportsVectors, $engine->supportsHybrid);
+
         $rows = $this->connection->fetchAllAssociative(
             "SELECT id, state, sync_status, sync_attempts, sync_next_at, url, sync_error FROM " . IndicesRepository::TABLE . " WHERE sync_error<>'' AND sync_status<>? ORDER BY sync_status, id LIMIT " . max(1, (int)$input->getOption('errors')),
             [SyncStatus::DONE],
@@ -69,5 +82,81 @@ class IndexStatusCommand extends Command
         }
 
         return Command::SUCCESS;
+    }
+
+    private function embeddingStatus(SymfonyStyle $io, bool $vectors, bool $hybrid): void
+    {
+        if (null === $this->embeddingSettings) {
+            return;
+        }
+
+        $settings = $this->embeddingSettings;
+        $io->section('Embeddings / hybrid search');
+
+        if (!$settings->isEnabled()) {
+            $io->text('Disabled (BM25 only). Enable them in the back end ("Zugangsdaten").');
+
+            return;
+        }
+
+        $state = match ($settings->getBlockedReason()) {
+            EmbeddingSettings::BLOCKED_CREDIT => 'paused: no credit (' . $settings->getBlockedMessage() . ')',
+            EmbeddingSettings::BLOCKED_AUTH => 'paused: API key rejected (' . $settings->getBlockedMessage() . ')',
+            default => $settings->canSearch() ? 'active' : 'indexing only (no separate search key)',
+        };
+
+        $rows = [
+            ['State' => $state],
+            ['Model' => $settings->getModel() . ' (' . $settings->getDimensions() . ' dimensions)'],
+            ['Vector search (engine)' => $vectors ? ($hybrid ? 'yes, hybrid query available' : 'k-NN yes, hybrid query no (update the proxy)') : 'no'],
+            ['Hybrid weight (vector)' => $settings->getVectorWeight()],
+        ];
+
+        try {
+            $cache = $this->embeddingCache?->statistics($settings->getModel(), $settings->getDimensions());
+
+            if (null !== $cache) {
+                $rows[] = ['Chunk texts with vector' => \sprintf('%d of %d (%d tokens without vector)', $cache['embedded'], $cache['embedded'] + $cache['missing'], $cache['missing_tokens'])];
+                $rows[] = ['Cached vectors' => \sprintf('%d (%d billed tokens)', $cache['cached'], $cache['cached_tokens'])];
+            }
+
+            if (null !== $this->repository) {
+                $rows[] = ['Documents with pending embeddings' => $this->repository->countPendingEmbeddings()];
+            }
+        } catch (\Throwable) {
+            $rows[] = ['Cache' => 'database update pending ("contao:migrate")'];
+        }
+
+        $io->definitionList(...$rows);
+
+        if (null === $this->vectorInspector || null === $this->indexNames || null === $this->licenseProvider) {
+            return;
+        }
+
+        $table = [];
+        $seen = [];
+
+        foreach ($this->connection->fetchFirstColumn("SELECT id FROM tl_page WHERE type='root'") as $root) {
+            $index = $this->indexNames->getIndexName((int)$root);
+
+            if (isset($seen[$index])) {
+                continue;
+            }
+
+            $seen[$index] = true;
+            $this->vectorInspector->forget($index);
+            $inspection = $this->vectorInspector->inspect($this->licenseProvider->getLicenseIdentifier(), $index);
+            $table[] = [$index, match ($inspection['state']) {
+                IndexVectorInspector::STATE_READY => 'yes (' . $inspection['dimensions'] . ')',
+                IndexVectorInspector::STATE_MISSING => 'no: added with the next transfer if the index was created with k-NN (ProSearch 4), otherwise run "prosearch:index:rebuild"',
+                IndexVectorInspector::STATE_MISMATCH => 'REBUILD NEEDED: run "prosearch:index:rebuild"',
+                IndexVectorInspector::STATE_NO_INDEX => 'index does not exist yet',
+                default => 'unknown: ' . $inspection['message'],
+            }];
+        }
+
+        if ([] !== $table) {
+            $io->table(['Index', 'Vector field'], $table);
+        }
     }
 }

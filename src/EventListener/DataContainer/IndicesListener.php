@@ -160,6 +160,12 @@ class IndicesListener
             default => '<span class="tl_gray">' . $text . '</span>',
         };
 
+        // transferred without vectors (credit used up, bluebot not reachable): caught up automatically
+        if ('pending' === ($row['embedding_status'] ?? '')) {
+            $pending = StringUtil::specialchars((string)($GLOBALS['TL_LANG']['tl_indices']['embedding_states']['pending'] ?? 'Embeddings ausstehend'));
+            $args[$column] .= ' <span class="tl_gray" title="' . $pending . '">(' . $pending . ')</span>';
+        }
+
         return $args;
     }
 

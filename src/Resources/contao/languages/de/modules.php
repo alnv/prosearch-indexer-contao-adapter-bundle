@@ -12,3 +12,6 @@ $GLOBALS['TL_LANG']['MOD']['stats'] = ['Suchprotokoll', 'Alle Suchanfragen einze
 $GLOBALS['TL_LANG']['FMD']['prosearch-modules'] = ['ProSearch', ''];
 $GLOBALS['TL_LANG']['FMD']['prosearch_type_ahead'] = ['ProSearch Type Ahead', 'Suchfeld mit Vorschlägen (Suchbegriffe oder Treffer)'];
 $GLOBALS['TL_LANG']['FMD']['prosearch'] = ['ProSearch', 'Suchfeld mit Live-Ergebnissen, Kategorie-Filter und „Mehr laden“'];
+
+$GLOBALS['TL_LANG']['MOD']['embeddings'] = ['Embeddings', 'Hybride Suche: Status, Verbrauch und Warteschlange der Embeddings'];
+$GLOBALS['TL_LANG']['MOD']['prosearchwallet'] = ['Guthaben', 'Wallet der aktiven Lizenz: Guthaben, Aufladungen und Rechnungen'];

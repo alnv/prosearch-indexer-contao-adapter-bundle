@@ -21,7 +21,10 @@ class SearchStatsLogger
     {
     }
 
-    public function log(string $keyword, int $hits, array $types = [], string $source = '', ?int $time = null): ?int
+    /**
+     * @param string $mode "hybrid", "hybrid_cached" or "fallback" with embeddings, empty otherwise
+     */
+    public function log(string $keyword, int $hits, array $types = [], string $source = '', ?int $time = null, string $mode = ''): ?int
     {
         $keyword = trim($keyword);
 
@@ -36,7 +39,8 @@ class SearchStatsLogger
                 'hits' => max(0, $hits),
                 'types' => self::normalizeTypes($types),
                 'source' => self::normalizeSource($source),
-            ]);
+                // only with embeddings (the column exists from that version on)
+            ] + ('' !== $mode ? ['mode' => mb_substr($mode, 0, 16)] : []));
 
             return (int)$this->connection->lastInsertId();
         } catch (\Throwable $exception) {

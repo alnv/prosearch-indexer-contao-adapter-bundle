@@ -1,5 +1,7 @@
 <?php
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
+use Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\EmbeddingCredentialsListener;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Signature;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\EngineCapabilities;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\Exception\ProxyException;
@@ -76,7 +78,7 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
             } else {
                 Message::addInfo(sprintf('Suchserver: %s – Chunks (semantische Suche): %s.', $engine->describe(), $engine->supportsChunks ? 'ja' : 'nein (nur OpenSearch 3 oder neuer)'));
             }
-        }],
+        }, [EmbeddingCredentialsListener::class, 'onSubmit']],
         'sql' => [
             'keys' => [
                 'id' => 'primary'
@@ -111,12 +113,13 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
         ]
     ],
     'palettes' => [
-        '__selector__' => ['type', 'singleDocument'],
+        '__selector__' => ['type', 'singleDocument', 'embeddingsEnabled'],
         'default' => 'signature;type',
-        'licence' => 'signature;type;proxyUrl,proxyApiKey;authToken,keys;singleDocument'
+        'licence' => 'signature;type;proxyUrl,proxyApiKey;authToken,keys;singleDocument;{embeddings_legend},embeddingsStatus,embeddingsEnabled'
     ],
     'subpalettes' => [
-        'singleDocument' => 'analyzer'
+        'singleDocument' => 'analyzer',
+        'embeddingsEnabled' => 'bluebotUrl,embeddingDimensions,bluebotApiKey,bluebotSearchApiKey,hybridVectorWeight,hybridMinScore'
     ],
     'fields' => [
         'id' => [
@@ -355,6 +358,112 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
         ],
         'engineConnection' => [
             'sql' => "varchar(64) NOT NULL default ''"
+        ],
+        'engineHybrid' => [
+            'sql' => "char(1) NOT NULL default ''"
+        ],
+        'embeddingsStatus' => [
+            'input_field_callback' => [EmbeddingCredentialsListener::class, 'renderStatus']
+        ],
+        'embeddingsEnabled' => [
+            'inputType' => 'checkbox',
+            'eval' => [
+                'tl_class' => 'clr',
+                'submitOnChange' => true
+            ],
+            'sql' => "char(1) NOT NULL default ''"
+        ],
+        'bluebotUrl' => [
+            'inputType' => 'text',
+            'eval' => [
+                'maxlength' => 255,
+                'tl_class' => 'w50 clr',
+                'decodeEntities' => true,
+                'placeholder' => System::getContainer()->hasParameter('prosearch_adapter.embeddings.api_url') ? (string)System::getContainer()->getParameter('prosearch_adapter.embeddings.api_url') : ''
+            ],
+            'save_callback' => [[EmbeddingCredentialsListener::class, 'saveUrl']],
+            'sql' => "varchar(255) NOT NULL default ''"
+        ],
+        'embeddingDimensions' => [
+            'inputType' => 'select',
+            'options' => EmbeddingSettings::DIMENSIONS,
+            'eval' => [
+                'tl_class' => 'w50',
+                'includeBlankOption' => true,
+                'blankOptionLabel' => '-'
+            ],
+            'sql' => "varchar(8) NOT NULL default ''"
+        ],
+        // stored encrypted (SecretBox), never sent to the browser: the form shows a placeholder
+        'bluebotApiKey' => [
+            'inputType' => 'text',
+            'eval' => [
+                'maxlength' => 512,
+                'tl_class' => 'w50 clr',
+                'decodeEntities' => true,
+                'hideInput' => true,
+                'autocomplete' => 'off',
+                'doNotCopy' => true,
+                'doNotShow' => true
+            ],
+            'load_callback' => [[EmbeddingCredentialsListener::class, 'loadKey']],
+            'save_callback' => [[EmbeddingCredentialsListener::class, 'saveKey']],
+            'sql' => "varchar(512) NOT NULL default ''"
+        ],
+        'bluebotSearchApiKey' => [
+            'inputType' => 'text',
+            'eval' => [
+                'maxlength' => 512,
+                'tl_class' => 'w50',
+                'decodeEntities' => true,
+                'hideInput' => true,
+                'autocomplete' => 'off',
+                'doNotCopy' => true,
+                'doNotShow' => true
+            ],
+            'load_callback' => [[EmbeddingCredentialsListener::class, 'loadKey']],
+            'save_callback' => [[EmbeddingCredentialsListener::class, 'saveKey']],
+            'sql' => "varchar(512) NOT NULL default ''"
+        ],
+        'hybridVectorWeight' => [
+            'inputType' => 'text',
+            'default' => '0.7',
+            'eval' => [
+                'maxlength' => 4,
+                'tl_class' => 'w50 clr',
+                'placeholder' => '0.7'
+            ],
+            'save_callback' => [[EmbeddingCredentialsListener::class, 'saveWeight']],
+            'sql' => "varchar(8) NOT NULL default '0.7'"
+        ],
+        'hybridMinScore' => [
+            'inputType' => 'text',
+            'eval' => [
+                'maxlength' => 5,
+                'tl_class' => 'w50'
+            ],
+            'save_callback' => [[EmbeddingCredentialsListener::class, 'saveMinScore']],
+            'sql' => "varchar(8) NOT NULL default ''"
+        ],
+        'bluebotApiKeyId' => [
+            'eval' => ['doNotCopy' => true, 'doNotShow' => true],
+            'sql' => "varchar(64) NOT NULL default ''"
+        ],
+        'bluebotSearchApiKeyId' => [
+            'eval' => ['doNotCopy' => true, 'doNotShow' => true],
+            'sql' => "varchar(64) NOT NULL default ''"
+        ],
+        'embeddingsBlocked' => [
+            'eval' => ['doNotCopy' => true],
+            'sql' => "varchar(16) NOT NULL default ''"
+        ],
+        'embeddingsBlockedAt' => [
+            'eval' => ['doNotCopy' => true],
+            'sql' => ['type' => 'integer', 'notnull' => true, 'unsigned' => true, 'default' => 0]
+        ],
+        'embeddingsBlockedMessage' => [
+            'eval' => ['doNotCopy' => true],
+            'sql' => "varchar(255) NOT NULL default ''"
         ]
     ]
 ];
