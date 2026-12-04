@@ -136,8 +136,8 @@ class Indices extends Searcher
         $objOptions = new Options();
         $objOptions->setLanguage($strLanguage);
         $objOptions->setRootPageId($objPage->rootId);
-        
-        (new Adapter())->getInstance((new Options())->getOptions())->indexDocuments($objIndicesModel->id);
+
+        (new Adapter())->getInstance($objOptions->getOptions())->indexDocuments($objIndicesModel->id);
     }
 
     protected function getDescription($objPageObject): string

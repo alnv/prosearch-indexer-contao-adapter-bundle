@@ -2,6 +2,7 @@
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Adapter;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Credentials;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\IndicesModel;
 use Contao\PageModel;
 
@@ -79,6 +80,47 @@ abstract class AbstractAdapter
         $objPage->loadDetails();
 
         return $objPage->rootId;
+    }
+
+    /**
+     * Build the "include" regex for the autocomplete terms aggregation.
+     * Terms are lowercased by the autocomplete analyzer, and Lucene regex
+     * operators in the user input must be escaped (e.g. "C++" would otherwise
+     * cause a 400 error).
+     */
+    protected function getAutocompleteIncludePattern(string $strQuery): string
+    {
+        $strQuery = \mb_strtolower(\trim($strQuery));
+        $strQuery = \preg_replace('/[.?+*|{}\[\]()"\\\\#@&<>~]/u', '\\\\$0', $strQuery);
+
+        return $strQuery . '.*';
+    }
+
+    /**
+     * Analyzer of an index. The same analyzer must be used for indexing and
+     * searching, otherwise stemmed and unstemmed terms do not match.
+     *
+     * - One index for all domains: analyzer from the credentials
+     * - One index per website root: analyzer of the root page, then the credentials
+     */
+    public function getIndexAnalyzer($strRootIdentifier = null): string
+    {
+        $arrCredentials = \is_array($this->arrCredentials ?? null) && !empty($this->arrCredentials) ? $this->arrCredentials : (new Credentials())->getCredentials();
+        $arrCredentials = \is_array($arrCredentials) ? $arrCredentials : [];
+        $strAnalyzer = '';
+
+        if (!($arrCredentials['singleDocument'] ?? false) && $strRootIdentifier) {
+            $objRoot = PageModel::findByPk($strRootIdentifier);
+            $strAnalyzer = $objRoot ? (string) $objRoot->psAnalyzer : '';
+        }
+
+        if (!$strAnalyzer) {
+            $strAnalyzer = (string) ($arrCredentials['analyzer'] ?? '');
+        }
+
+        $arrAvailable = \array_merge(\array_keys($this->getAnalyzer()), ['whitespace', 'standard', 'keyword', 'simple', 'stop']);
+
+        return \in_array($strAnalyzer, $arrAvailable, true) ? $strAnalyzer : 'contao';
     }
 
     public function getIndexName($strRootIdentifier): string

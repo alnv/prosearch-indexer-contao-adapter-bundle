@@ -114,6 +114,11 @@
       &:hover {
         text-decoration: underline;
       }
+
+      &:focus-visible {
+        outline: 2px solid var(--ps-focus-color, #005fcc);
+        outline-offset: 2px;
+      }
     }
   }
 
@@ -160,6 +165,21 @@
 
       background: #f1f1f1;
     }
+
+    &:focus-visible {
+      outline: 2px solid var(--ps-focus-color, #005fcc);
+      outline-offset: 2px;
+    }
+  }
+
+  .close-results button,
+  .category-item-button,
+  .elasticsearch-more-button,
+  .suggest-results a {
+    &:focus-visible {
+      outline: 2px solid var(--ps-focus-color, #005fcc);
+      outline-offset: 2px;
+    }
   }
 
   input[type="search"] {
@@ -190,6 +210,11 @@
     }
 
     .faq-question {
+      &:focus-visible {
+        outline: 2px solid var(--ps-focus-color, #005fcc);
+        outline-offset: 2px;
+      }
+
       display: flex;
       align-items: center;
       justify-content: space-between;

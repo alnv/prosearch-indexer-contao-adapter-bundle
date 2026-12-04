@@ -1,6 +1,12 @@
 <script>
     window.elasticInstaces = window.elasticInstaces || [];
     (function () {
+        const i18n = <?= \json_encode([
+            'loading' => $GLOBALS['TL_LANG']['MSC']['searchStatusLoading'] ?? '',
+            'results' => $GLOBALS['TL_LANG']['MSC']['searchStatusResults'] ?? '',
+            'result' => $GLOBALS['TL_LANG']['MSC']['searchStatusResult'] ?? '',
+            'noResults' => $GLOBALS['TL_LANG']['MSC']['searchStatusNoResults'] ?? ''
+        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
         let objState = {
             keywords: '<?= $this->keywords ?>',
             initial: true,
@@ -15,6 +21,7 @@
             timer: null,
             time: 0,
             showOpenAiText: false,
+            statusMessage: '',
             openAi: <?= $this->openAi ? 'true' : 'false' ?>,
             views: {
                 total: 0,
@@ -38,6 +45,32 @@
                 return objState
             },
             methods: {
+                formatStatus: function (template, count, query) {
+                    let values = count === null ? [query] : [count, query];
+                    return String(template || '').replace(/%s/g, function () {
+                        return values.length ? values.shift() : '';
+                    });
+                },
+                announce: function (message) {
+                    // Clear first, so the same text is announced again
+                    this.statusMessage = '';
+                    this.$nextTick(function () {
+                        this.statusMessage = message;
+                    }.bind(this));
+                },
+                announceResults: function () {
+                    let count = 0;
+                    for (let i = 0; i < this.views.results.length; i++) {
+                        count += Array.isArray(this.views.results[i]['hits']) ? this.views.results[i]['hits'].length : 0;
+                    }
+                    if (!count) {
+                        this.announce(this.formatStatus(i18n.noResults, null, this.keywords));
+                    } else if (count === 1) {
+                        this.announce(this.formatStatus(i18n.result, null, this.keywords));
+                    } else {
+                        this.announce(this.formatStatus(i18n.results, count, this.keywords));
+                    }
+                },
                 hasHits: function (hits) {
                     if (!hits) {
                         return false;
@@ -77,6 +110,7 @@
                     }
 
                     this.startAiTimer();
+                    this.announce(i18n.loading);
 
                     let searchAfter = params && params.hasOwnProperty('searchAfter') && params.searchAfter ? ('&search_after=' + params.searchAfter) : ''
                     this.$http.post('/elastic/search/results?query=' + this.keywords + searchAfter, {
@@ -138,6 +172,7 @@
                         this.maxScore = res.body.results['max_score'];
                         this.setFaqRichSnippets();
                         this.loading = false;
+                        this.announceResults();
                         this.resultsOnly = false;
                         this.stopAiTimer();
                         this.clickOutside();
@@ -396,10 +431,12 @@
                             }
                         },
                         resultsList: {
+                            id: "ps_suggestions_<?= $this->uniqueId ?>",
                             maxResults: 50,
                             tabSelect: true
                         },
                         resultItem: {
+                            id: "ps_suggestion_<?= $this->uniqueId ?>",
                             highlight: true
                         },
                         events: {
@@ -409,21 +446,29 @@
                                     self.fetch({});
                                 },
                                 keydown(event) {
+                                    let autoCompleteJS = objState.autoCompleteJS;
                                     switch (event.keyCode) {
                                         case 40:
                                         case 38:
+                                            if (!autoCompleteJS.isOpen) {
+                                                break;
+                                            }
                                             event.preventDefault();
-                                            event.keyCode === 40 ? objState.autoCompleteJS.next() : objState.autoCompleteJS.previous();
+                                            event.keyCode === 40 ? autoCompleteJS.next() : autoCompleteJS.previous();
                                             break;
                                         case 9:
-                                            event.preventDefault();
-                                            if (objState.autoCompleteJS.resultsList.tabSelect) {
-                                                objState.autoCompleteJS.next()
+                                            // Only move through the open list, otherwise Tab leaves the field (WCAG 2.1.2)
+                                            if (autoCompleteJS.isOpen && autoCompleteJS.resultsList.tabSelect) {
+                                                event.preventDefault();
+                                                event.shiftKey ? autoCompleteJS.previous() : autoCompleteJS.next();
                                             }
                                             break;
                                         case 27:
-                                            objState.autoCompleteJS.input.value = "";
-                                            objState.autoCompleteJS.close();
+                                            // Close the list, keep the search term
+                                            if (autoCompleteJS.isOpen) {
+                                                event.preventDefault();
+                                                autoCompleteJS.close();
+                                            }
                                             break;
                                         case 13:
                                             event.preventDefault()

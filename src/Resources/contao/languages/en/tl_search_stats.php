@@ -1,11 +1,11 @@
 <?php
 
-$GLOBALS['TL_LANG']['tl_search_stats']['keywords'] = ['Suchwort', ''];
-$GLOBALS['TL_LANG']['tl_search_stats']['types'] = ['Kontext', ''];
-$GLOBALS['TL_LANG']['tl_search_stats']['hits'] = ['Anzahl der Suchergebnisse', ''];
-$GLOBALS['TL_LANG']['tl_search_stats']['clicks'] = ['Konvertierungen', ''];
-$GLOBALS['TL_LANG']['tl_search_stats']['count'] = ['Anzahl der Suchanfragen', ''];
-$GLOBALS['TL_LANG']['tl_search_stats']['urls'] = ['Aufgerufene Seiten', ''];
-$GLOBALS['TL_LANG']['tl_search_stats']['source'] = ['Quelle', ''];
-$GLOBALS['TL_LANG']['tl_search_stats']['export'] = ['Statistik exportieren', ''];
-$GLOBALS['TL_LANG']['tl_search_stats']['reset'] = ['Statistik leeren', ''];
+$GLOBALS['TL_LANG']['tl_search_stats']['keywords'] = ['Search term', ''];
+$GLOBALS['TL_LANG']['tl_search_stats']['types'] = ['Context', ''];
+$GLOBALS['TL_LANG']['tl_search_stats']['hits'] = ['Number of hits', ''];
+$GLOBALS['TL_LANG']['tl_search_stats']['clicks'] = ['Clicks', ''];
+$GLOBALS['TL_LANG']['tl_search_stats']['count'] = ['Number of searches', ''];
+$GLOBALS['TL_LANG']['tl_search_stats']['urls'] = ['Visited pages', ''];
+$GLOBALS['TL_LANG']['tl_search_stats']['source'] = ['Source', ''];
+$GLOBALS['TL_LANG']['tl_search_stats']['export'] = ['Export statistics', ''];
+$GLOBALS['TL_LANG']['tl_search_stats']['reset'] = ['Clear statistics', ''];

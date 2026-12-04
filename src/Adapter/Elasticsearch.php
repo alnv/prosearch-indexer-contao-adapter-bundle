@@ -30,22 +30,26 @@ class Elasticsearch extends AbstractAdapter
     protected array $arrAnalyzer = [
         "german" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
-            "filter" => ["lowercase", "german_stopwords", "german_stemmer"]
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
+            "filter" => ["lowercase", "german_stopwords", "german_normalization", "german_stemmer"]
         ],
         "english" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
             "filter" => ["lowercase", "english_stopwords", "english_stemmer"]
         ],
         "french" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
-            "filter" => ["lowercase", "french_stopwords", "french_stemmer"]
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
+            "filter" => ["french_elision", "lowercase", "french_stopwords", "french_stemmer"]
         ],
         "contao" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
             "filter" => ["lowercase"]
         ]
     ];
@@ -137,17 +141,24 @@ class Elasticsearch extends AbstractAdapter
 
     public function deleteDatabase($strIndex): void
     {
-        $objCurl = \curl_init();
-
-        \curl_setopt($objCurl, CURLOPT_URL, "http://" . ($this->arrCredentials['host'] ?? '') . ":" . ($this->arrCredentials['port'] ?? '') . "/" . $strIndex);
-        \curl_setopt($objCurl, CURLOPT_CUSTOMREQUEST, 'DELETE');
-
-        if ($this->arrCredentials['username'] && $this->arrCredentials['password']) {
-            \curl_setopt($objCurl, CURLOPT_HTTPHEADER, array('Authorization:Basic ' . base64_encode($this->arrCredentials['username'] . ':' . $this->arrCredentials['password'])));
+        if (!$this->getClient()) {
+            $this->connect();
         }
 
-        \curl_exec($objCurl);
-        \curl_close($objCurl);
+        if (!$this->getClient()) {
+            throw new \RuntimeException('Elasticsearch client is not available, index "' . $strIndex . '" could not be deleted.');
+        }
+
+        // Use the configured client (works for self-hosted and Elastic Cloud with API key)
+        if (!$this->getClient()->indices()->exists(['index' => $strIndex])->asBool()) {
+            return;
+        }
+
+        $this->getClient()->indices()->delete(['index' => $strIndex]);
+
+        System::getContainer()
+            ->get('monolog.logger.contao')
+            ->log(LogLevel::INFO, 'Index ' . $strIndex . ' was deleted.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
     }
 
     public function deleteIndex($strIndicesId): void
@@ -234,8 +245,9 @@ class Elasticsearch extends AbstractAdapter
     {
         $this->connect();
 
-        $strAnalyzer = $this->arrOptions['analyzer'];
-        $strIndex = $this->getIndexName($rootId ?: $this->arrOptions['rootPageId']);
+        $rootId = $rootId ?: ($this->arrOptions['rootPageId'] ?? 0);
+        $strAnalyzer = $this->getIndexAnalyzer($rootId);
+        $strIndex = $this->getIndexName($rootId);
         $arrAnalyzer = $this->arrAnalyzer;
 
         $arrAnalyzer["autocomplete"] = [
@@ -301,6 +313,11 @@ class Elasticsearch extends AbstractAdapter
                             "french_stemmer" => [
                                 "type" => "stemmer",
                                 "language" => "french"
+                            ],
+                            "french_elision" => [
+                                "type" => "elision",
+                                "articles_case" => true,
+                                "articles" => ["l", "m", "t", "qu", "n", "s", "j", "d", "c", "jusqu", "quoiqu", "lorsqu", "puisqu"]
                             ],
                             "english_stopwords" => [
                                 "type" => "stop",
@@ -570,7 +587,7 @@ class Elasticsearch extends AbstractAdapter
         ];
 
         $strRootPageId = $this->arrOptions['rootPageId'] ?? 0;
-        $strAnalyzer = $this->arrOptions['analyzer'] ?? 'standard';
+        $strAnalyzer = $this->getIndexAnalyzer($strRootPageId);
 
         if (!$strIndexName) {
             $strIndexName = $this->getIndexName($strRootPageId);
@@ -585,11 +602,11 @@ class Elasticsearch extends AbstractAdapter
                 'aggs' => [
                     'autocomplete' => [
                         'terms' => [
-                            'field' => 'autocomplete.keyword',
+                            'field' => 'autocomplete',
                             'order' => [
                                 '_count' => 'desc'
                             ],
-                            'include' => $strQuery . '.*'
+                            'include' => $this->getAutocompleteIncludePattern($strQuery)
                         ]
                     ]
                 ],
@@ -607,7 +624,6 @@ class Elasticsearch extends AbstractAdapter
                             'field' => 'autocomplete',
                             'size' => 1,
                             'gram_size' => 3,
-                            'analyzer' => $strAnalyzer,
                             'direct_generator' => [
                                 [
                                     'field' => 'autocomplete',
@@ -662,7 +678,7 @@ class Elasticsearch extends AbstractAdapter
         ];
 
         $strRootPageId = $this->arrOptions['rootPageId'] ?? 0;
-        $strAnalyzer = $this->arrOptions['analyzer'] ?? 'standard';
+        $strAnalyzer = $this->getIndexAnalyzer($strRootPageId);
 
         if (!$strIndexName) {
             $strIndexName = $this->getIndexName($strRootPageId);
@@ -705,7 +721,7 @@ class Elasticsearch extends AbstractAdapter
                             'order' => [
                                 '_count' => 'desc'
                             ],
-                            'include' => $strQuery . '.*'
+                            'include' => $this->getAutocompleteIncludePattern($strQuery)
                         ]
                     ]
                 ],
@@ -716,7 +732,6 @@ class Elasticsearch extends AbstractAdapter
                             'field' => 'autocomplete',
                             'size' => 1,
                             'gram_size' => 3,
-                            'analyzer' => $strAnalyzer,
                             'direct_generator' => [
                                 [
                                     'field' => 'autocomplete',
