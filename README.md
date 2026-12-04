@@ -51,7 +51,7 @@ Produktseite: https://www.sineos.de/contao/contao-search-pro
 - Mehrfach auf einer Seite einsetzbar (z. B. Header und mobiles Menü)
 - Funktioniert auch ohne JavaScript, kompatibel mit strikter Content Security Policy
 
-**KI (optional, über bluebot AI Cloud)**
+**KI (optional, über [bluebot AI Cloud](https://bluebot-it.com/))**
 
 - **Semantische Suche:** findet Inhalte auch ohne gemeinsames Stichwort („Karten für Kinder“ → „Familienvorstellung“)
 - **KI-Antwort:** kurze Antwort mit Quellenangaben über den Suchergebnissen, mit Daumen hoch/runter
@@ -424,7 +424,7 @@ Ist das Guthaben aufgebraucht, läuft die normale Suche ohne Unterbrechung weite
 |---|---|
 | **Vertrieb, Lizenz und Support** | SINEOS GmbH, https://www.sineos.de |
 | **Entwicklung** | Alexander Naumov, https://alexandernaumov.de |
-| **KI-Dienste** (Wallet, Abrechnung) | bluebot AI Cloud, https://bluebot.de |
+| **KI-Dienste** (Wallet, Abrechnung) | bluebot AI Cloud, https://bluebot-it.com/ |
 
 Fehler und Wünsche bitte mit Contao-Version, Bundle-Version und der Ausgabe von
 `vendor/bin/contao-console prosearch:index:status` melden.
