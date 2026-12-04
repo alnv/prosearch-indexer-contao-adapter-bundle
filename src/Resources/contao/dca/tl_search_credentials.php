@@ -119,7 +119,7 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
     ],
     'subpalettes' => [
         'singleDocument' => 'analyzer',
-        'embeddingsEnabled' => 'bluebotUrl,embeddingDimensions,bluebotApiKey,bluebotSearchApiKey,hybridVectorWeight,hybridMinScore'
+        'embeddingsEnabled' => 'bluebotUrl,embeddingDimensions,bluebotApiKey,bluebotSearchApiKey,bluebotChatApiKey'
     ],
     'fields' => [
         'id' => [
@@ -425,24 +425,26 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
             'save_callback' => [[EmbeddingCredentialsListener::class, 'saveKey']],
             'sql' => "varchar(512) NOT NULL default ''"
         ],
-        'hybridVectorWeight' => [
+        'bluebotChatApiKey' => [
             'inputType' => 'text',
-            'default' => '0.7',
             'eval' => [
-                'maxlength' => 4,
-                'tl_class' => 'w50 clr',
-                'placeholder' => '0.7'
+                'maxlength' => 512,
+                'tl_class' => 'w50',
+                'decodeEntities' => true,
+                'hideInput' => true,
+                'autocomplete' => 'off',
+                'doNotCopy' => true,
+                'doNotShow' => true
             ],
-            'save_callback' => [[EmbeddingCredentialsListener::class, 'saveWeight']],
+            'load_callback' => [[EmbeddingCredentialsListener::class, 'loadKey']],
+            'save_callback' => [[EmbeddingCredentialsListener::class, 'saveKey']],
+            'sql' => "varchar(512) NOT NULL default ''"
+        ],
+        // since 4.x set per front end module (psVectorWeight); kept as fallback of existing installations
+        'hybridVectorWeight' => [
             'sql' => "varchar(8) NOT NULL default '0.7'"
         ],
         'hybridMinScore' => [
-            'inputType' => 'text',
-            'eval' => [
-                'maxlength' => 5,
-                'tl_class' => 'w50'
-            ],
-            'save_callback' => [[EmbeddingCredentialsListener::class, 'saveMinScore']],
             'sql' => "varchar(8) NOT NULL default ''"
         ],
         'bluebotApiKeyId' => [
@@ -450,6 +452,10 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
             'sql' => "varchar(64) NOT NULL default ''"
         ],
         'bluebotSearchApiKeyId' => [
+            'eval' => ['doNotCopy' => true, 'doNotShow' => true],
+            'sql' => "varchar(64) NOT NULL default ''"
+        ],
+        'bluebotChatApiKeyId' => [
             'eval' => ['doNotCopy' => true, 'doNotShow' => true],
             'sql' => "varchar(64) NOT NULL default ''"
         ],

@@ -47,8 +47,7 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotUrl'] = ['bluebot-URL', 'Le
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingDimensions'] = ['Dimensionen', 'Länge der Vektoren (Standard 1024). Eine Änderung erfordert einen Neuaufbau des Index (prosearch:index:rebuild).'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotApiKey'] = ['API-Key Indexierung', 'Key mit den Scopes inference:embedding, billing:read (Kaufen: billing:write, Such-Key erzeugen: keys:manage). Wird verschlüsselt gespeichert. Leer lassen, um den gespeicherten Key zu behalten.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotSearchApiKey'] = ['API-Key Suche', 'Eigener Key (Scope inference:embedding) für die Suchanfragen, damit eine laufende Indexierung das Rate-Limit der Suche nicht aufbraucht. Wird verschlüsselt gespeichert.'];
-$GLOBALS['TL_LANG']['tl_search_credentials']['hybridVectorWeight'] = ['Gewichtung Vektorsuche', 'Anteil der Vektorsuche am Gesamtscore (0–1, Standard 0.7 → BM25 0.3).'];
-$GLOBALS['TL_LANG']['tl_search_credentials']['hybridMinScore'] = ['Mindestscore (optional)', 'Treffer unter diesem kombinierten Score (0–1) werden ausgeblendet, z. B. 0.2. Leer = keine Grenze.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['bluebotChatApiKey'] = ['API-Key KI-Antwort', 'Eigener Key (Scope inference:text) für die KI-Antworten der Suche. Leer lassen: Er wird automatisch mit dem Key der Indexierung erzeugt, sobald ein Frontend-Modul „KI-Antwort anzeigen“ nutzt. Wird verschlüsselt gespeichert.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['engineHybrid'] = ['Hybride Suche', 'k-NN- und Neural-Search-Plugin verfügbar (hybrid query, normalization processor).'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotKeyInvalid'] = 'Das ist kein gültiger bluebot-API-Key (sk_live_…).';
 $GLOBALS['TL_LANG']['tl_search_credentials']['weightInvalid'] = 'Bitte einen Wert zwischen 0 und 1 eingeben, z. B. 0.7.';

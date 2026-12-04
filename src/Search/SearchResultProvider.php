@@ -28,18 +28,9 @@ class SearchResultProvider
 
     public function search(array $params, ?object $context = null): array
     {
-        $categories = $this->normalizeCategories($params['categories'] ?? []);
         $moduleId = (string)($params['module'] ?? '');
         $rootPageId = (string)($params['root'] ?? '');
-
-        $options = $this->getOptions($moduleId, $rootPageId);
-        $options['search_after'] = (string)($params['search_after'] ?? '');
-
-        if (empty($categories)) {
-            $categories = $options['categories'] ?? [];
-        }
-
-        $keywords = (new Keyword())->setKeywords((string)($params['query'] ?? ''), ['categories' => $categories]);
+        [$keywords, $options] = $this->prepare($params);
 
         $results = [
             'keywords' => $keywords,
@@ -58,19 +49,23 @@ class SearchResultProvider
         $hits = $results['results']['hits'] ?? [];
         $results['results']['hits'] = [];
 
+        // the hybrid search found matching chunks: an AI answer can be requested (ChatSettings permitting)
+        $results['results']['answerable'] = self::hasChunks($results['results']['searchMode'] ?? '', $hits);
+
         // cursor for the next page ("load more"), taken before grouping changes the order
         $lastHit = $hits ? $hits[array_key_last($hits)] : [];
         $results['results']['searchAfter'] = implode(',', array_map('strval', (array)($lastHit['sort'] ?? [])));
 
         $module = '' !== $moduleId ? ModuleModel::findByPk($moduleId) : null;
         $resultTemplate = $module ? ($module->psResultsTemplate ?: 'elasticsearch_result') : 'elasticsearch_result';
+        $display = DisplayOptions::fromModule($module);
 
         if (true === ($params['group'] ?? false)) {
-            $results['results']['hits'] = $this->groupHits($hits, (new Categories())->getTranslatedCategories($rootPageId), $keywords, $options, $resultTemplate);
+            $results['results']['hits'] = $this->groupHits($hits, (new Categories())->getTranslatedCategories($rootPageId), $keywords, $options, $resultTemplate, $display);
         } else {
             foreach ($hits as $hit) {
-                if ($parsed = $this->parseHit($hit, $keywords, $options)) {
-                    $results['results']['hits'][] = $this->addTemplate($resultTemplate, $parsed);
+                if ($parsed = $this->parseHit($hit, $keywords, $options, $display->summaryLength)) {
+                    $results['results']['hits'][] = $this->addTemplate($resultTemplate, $parsed, $display);
                 }
             }
         }
@@ -92,6 +87,74 @@ class SearchResultProvider
         }
 
         return $results;
+    }
+
+    /**
+     * First page of the visible search hits as returned by SearchService (incl. the best chunk of hybrid
+     * hits) plus "document" (id, title, url), without templates, statistics or psParseSearchResults hooks.
+     * Used by the AI answers.
+     *
+     * @return array{hits: list<array<string, mixed>>, searchMode: string, options: array<string, mixed>, keywords: array<string, mixed>}
+     */
+    public function searchHits(array $params): array
+    {
+        [$keywords, $options] = $this->prepare(['search_after' => ''] + $params);
+        $result = ['hits' => [], 'searchMode' => '', 'options' => $options, 'keywords' => $keywords];
+
+        if ('' === $keywords['keyword'] || false === (new Credentials())->getCredentials()) {
+            return $result;
+        }
+
+        $found = $this->searchService->search($keywords, $options, $this->indexNameResolver->getIndexName((string)($params['root'] ?? '')));
+        $hits = [];
+
+        // same visibility rules as the result list (deleted, "doNotShow", protected pages of other member groups)
+        foreach ((array)($found['hits'] ?? []) as $hit) {
+            $parsed = $this->parseHit($hit, $keywords, $options);
+
+            if ([] === $parsed) {
+                continue;
+            }
+
+            $hit['document'] = ['id' => (string)$parsed['id'], 'title' => (string)$parsed['title'], 'url' => (string)$parsed['usedUrl']];
+            $hits[] = $hit;
+        }
+
+        return ['hits' => $hits, 'searchMode' => (string)($found['searchMode'] ?? '')] + $result;
+    }
+
+    /**
+     * Hits of the hybrid search with at least one chunk text.
+     */
+    public static function hasChunks(string $searchMode, array $hits): bool
+    {
+        if (!\in_array($searchMode, [SearchService::SEARCH_HYBRID, SearchService::SEARCH_HYBRID_CACHED], true)) {
+            return false;
+        }
+
+        foreach ($hits as $hit) {
+            if ('' !== trim((string)($hit['chunk']['text'] ?? ''))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>} keywords and search options
+     */
+    private function prepare(array $params): array
+    {
+        $categories = $this->normalizeCategories($params['categories'] ?? []);
+        $options = $this->getOptions((string)($params['module'] ?? ''), (string)($params['root'] ?? ''));
+        $options['search_after'] = (string)($params['search_after'] ?? '');
+
+        if (empty($categories)) {
+            $categories = $options['categories'] ?? [];
+        }
+
+        return [(new Keyword())->setKeywords((string)($params['query'] ?? ''), ['categories' => $categories]), $options];
     }
 
     public function autocomplete(array $params): array
@@ -131,6 +194,12 @@ class SearchResultProvider
         $options->setDomain($module?->psDomains ?: '');
         $result = $options->getOptions();
 
+        // hybrid search and AI answer per module; searches without module keep the hybrid search
+        $result['semantic'] = null === $module || '1' === (string)$module->psSemanticSearch;
+        $result['vectorWeight'] = null !== $module ? (string)$module->psVectorWeight : null;
+        $result['minScore'] = null !== $module ? (string)$module->psMinScore : null;
+        $result['aiAnswer'] = $result['semantic'] && null !== $module && '1' === (string)$module->psAiAnswer;
+
         // analyze the query like the index was built and filter categories on the exact field
         if (null !== $this->schemaResolver) {
             $schema = $this->schemaResolver->getSchema($this->indexNameResolver->getIndexName($rootPageId), $rootPageId);
@@ -141,18 +210,18 @@ class SearchResultProvider
         return $result;
     }
 
-    private function groupHits(array $hits, array $labels, array $keywords, array $options, string $resultTemplate): array
+    private function groupHits(array $hits, array $labels, array $keywords, array $options, string $resultTemplate, DisplayOptions $display): array
     {
         $byCategory = [];
 
         foreach ($hits as $hit) {
-            $parsed = $this->parseHit($hit, $keywords, $options);
+            $parsed = $this->parseHit($hit, $keywords, $options, $display->summaryLength);
 
             if (!$parsed) {
                 continue;
             }
 
-            $rendered = $this->addTemplate($resultTemplate, $parsed);
+            $rendered = $this->addTemplate($resultTemplate, $parsed, $display);
             $types = array_values(array_unique(array_filter(array_map(static fn($type): string => \is_scalar($type) ? (string)$type : '', (array)($hit['_source']['types'] ?? [])), static fn(string $type): bool => '' !== $type)));
 
             foreach ($types ?: [''] as $type) {
@@ -191,7 +260,7 @@ class SearchResultProvider
         return array_values(array_unique(array_filter(array_map(static fn($value): string => \is_scalar($value) ? Categories::normalize((string)$value) : '', $categories), static fn(string $value): bool => '' !== $value)));
     }
 
-    private function parseHit(array $hit, array $keywords, array $options): array
+    private function parseHit(array $hit, array $keywords, array $options, int $summaryLength = DisplayOptions::DEFAULT_SUMMARY_LENGTH): array
     {
         $entity = new Result();
         $entity->addHit((string)$hit['_source']['id'], self::highlights($hit), [
@@ -200,6 +269,7 @@ class SearchResultProvider
             'sort' => $hit['sort'] ?? [],
             'keywords' => $keywords,
             'elasticOptions' => $options,
+            'summaryLength' => $summaryLength,
         ]);
 
         return $entity->getResult() ?: [];
@@ -226,10 +296,14 @@ class SearchResultProvider
         return ['chunk' => [StringUtil::specialchars(mb_strimwidth($text, 0, 250, '…'))]];
     }
 
-    private function addTemplate(string $template, array $hit): array
+    /**
+     * Renders the hit template. The display options only change the template data (copy), the hit itself keeps
+     * all fields for the psParseSearchResults hooks and the JSON response.
+     */
+    private function addTemplate(string $template, array $hit, ?DisplayOptions $display = null): array
     {
         $objTemplate = new FrontendTemplate($template);
-        $objTemplate->setData($hit);
+        $objTemplate->setData(($display ?? new DisplayOptions())->templateData($hit));
 
         $hit['template'] = System::getContainer()->get('contao.insert_tag.parser')->replaceInline($objTemplate->parse());
 

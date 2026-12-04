@@ -244,7 +244,7 @@ class SearchService
         // hybrid search: the vector of the typed query (synonyms stay in the BM25 part), never for
         // auto completion or did-you-mean
         if (self::MODE_SEARCH === $mode && null !== $index) {
-            $this->searchMode = $this->addVector($request, (string)($keywords['query'] ?? ''), $index, (string)($options['search_after'] ?? ''));
+            $this->searchMode = $this->addVector($request, (string)($keywords['query'] ?? ''), $index, (string)($options['search_after'] ?? ''), $options);
         }
 
         $this->triggerHooks($request, $keywords, $options, $mode);
@@ -252,8 +252,13 @@ class SearchService
         return $request;
     }
 
-    private function addVector(array &$request, string $query, string $index, string $searchAfter): string
+    private function addVector(array &$request, string $query, string $index, string $searchAfter, array $options = []): string
     {
+        // option "Semantische Suche verwenden" of the front end module
+        if (false === ($options['semantic'] ?? true)) {
+            return self::SEARCH_BM25;
+        }
+
         if (null === $this->embeddingService || null === $this->embeddingSettings || !$this->embeddingSettings->canSearch()) {
             return self::SEARCH_BM25;
         }
@@ -277,9 +282,9 @@ class SearchService
             return self::SEARCH_FALLBACK;
         }
 
-        $hybrid = ['weight' => $this->embeddingSettings->getVectorWeight(), 'k' => $this->embeddingSettings->getHybridK()];
+        $hybrid = ['weight' => $this->embeddingSettings->getVectorWeight($options['vectorWeight'] ?? null), 'k' => $this->embeddingSettings->getHybridK()];
 
-        if (null !== ($minScore = $this->embeddingSettings->getMinScore())) {
+        if (null !== ($minScore = $this->embeddingSettings->getMinScore($options['minScore'] ?? null))) {
             $hybrid['min_score'] = $minScore;
         }
 

@@ -68,7 +68,7 @@ class ElasticsearchTypeAheadModule extends Module
         $this->Template->showResults = $showResults;
         $this->Template->panel = $panel['html'] ?? '';
 
-        $this->addFrontendData($this->Template, [
+        $this->addFrontendData($this->Template, $this->addToggleData($this->Template, $search['submitted']) + [
             'type' => 'list',
             'group' => false,
             'live' => false,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Tests\Unit\Search;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Search\DisplayOptions;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\SearchPanelRenderer;
 use PHPUnit\Framework\TestCase;
 
@@ -118,6 +119,63 @@ final class SearchPanelRendererTest extends TestCase
         $data = $renderer->buildData($this->searchResult([], 0, ''), $this->context());
         $this->assertSame('', $data['statusText']);
         $this->assertFalse($data['hasKeywords']);
+    }
+
+    public function testDefaultDisplayOptionsChangeNothing(): void
+    {
+        $result = $this->searchResult([
+            'Downloads' => ['value' => 'pdf', 'label' => 'Downloads', 'hits' => [$this->hit('/a.pdf')]],
+            'Seiten' => ['value' => 'page', 'label' => 'Seiten', 'hits' => [$this->hit('/c')]],
+        ], 12);
+        $result['results']['didYouMean'] = ['kita'];
+        $result['results']['searchAfter'] = '1,x';
+
+        $renderer = new SearchPanelRenderer();
+        $without = $renderer->buildData($result, $this->context());
+        $with = $renderer->buildData($result, $this->context(['display' => new DisplayOptions()]));
+
+        $this->assertSame($without, $with);
+        $this->assertTrue($with['showStatus']);
+        $this->assertTrue($with['hasMore']);
+        $this->assertSame(['kita'], $with['didYouMean']);
+        $this->assertCount(2, $with['categories']);
+    }
+
+    public function testHiddenElements(): void
+    {
+        $result = $this->searchResult([
+            'Downloads' => ['value' => 'pdf', 'label' => 'Downloads', 'hits' => [$this->hit('/a.pdf'), $this->hit('/c')]],
+            'Seiten' => ['value' => 'page', 'label' => 'Seiten', 'hits' => [$this->hit('/c'), $this->hit('/d')]],
+        ], 12);
+        $result['results']['didYouMean'] = ['kita'];
+        $result['results']['searchAfter'] = '1,x';
+
+        $display = new DisplayOptions(hidden: ['status', 'didYouMean', 'categoryFilter', 'groupHeadings', 'loadMore']); // loadMore is not hideable
+        $data = (new SearchPanelRenderer())->buildData($result, $this->context(['display' => $display]));
+
+        $this->assertSame([], $data['categories']);
+        $this->assertSame([], $data['didYouMean']);
+        $this->assertFalse($data['showStatus']);
+        // "load more" always stays while there are more pages
+        $this->assertTrue($data['hasMore']);
+        // one list without headings, a hit in two categories only once
+        $this->assertCount(1, $data['groups']);
+        $this->assertSame('', $data['groups'][0]['label']);
+        $this->assertSame(['/a.pdf', '/c', '/d'], array_column($data['groups'][0]['hits'], 'url'));
+        // the status text stays for screen readers
+        $this->assertSame('12 Ergebnisse für „Kita“', $data['statusText']);
+    }
+
+    public function testHiddenGroupHeadingsKeepTheCategoryFilter(): void
+    {
+        $data = (new SearchPanelRenderer())->buildData($this->searchResult([
+            'Downloads' => ['value' => 'pdf', 'label' => 'Downloads', 'hits' => [$this->hit('/a.pdf')]],
+            'Seiten' => ['value' => 'page', 'label' => 'Seiten', 'hits' => [$this->hit('/c')]],
+        ], 2), $this->context(['activeCategories' => ['pdf'], 'display' => new DisplayOptions(hidden: ['groupHeadings'])]));
+
+        $this->assertSame(['pdf'], array_column($data['categories'], 'key'));
+        $this->assertTrue($data['categories'][0]['active']);
+        $this->assertSame(['/a.pdf'], array_column($data['groups'][0]['hits'], 'url'));
     }
 
     private function searchResult(array $hits, int $total, string $keyword = 'Kita'): array

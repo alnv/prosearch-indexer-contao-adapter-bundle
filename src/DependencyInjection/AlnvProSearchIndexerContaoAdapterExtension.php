@@ -37,7 +37,7 @@ class AlnvProSearchIndexerContaoAdapterExtension extends Extension
             throw new \InvalidArgumentException('alnv_pro_search_indexer_contao_adapter.indexing.chunk_overlap must be smaller than chunk_size.');
         }
 
-        foreach (['indexing', 'queue', 'embeddings'] as $section) {
+        foreach (['indexing', 'queue', 'embeddings', 'chat'] as $section) {
             foreach ($config[$section] as $key => $value) {
                 $container->setParameter('prosearch_adapter.' . $section . '.' . $key, $value);
             }

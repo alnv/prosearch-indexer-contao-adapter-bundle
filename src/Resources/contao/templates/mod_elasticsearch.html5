@@ -1,7 +1,16 @@
 <?php $this->extend('block_unsearchable'); ?>
 <?php $this->block('content'); ?>
-<div id="<?= $this->elementId ?>" class="elasticsearch-container ps-search ps-search--panel<?= $this->panelOpen ? ' results_open' : '' ?>" data-prosearch="<?= $this->config ?>">
+<div id="<?= $this->elementId ?>" class="elasticsearch-container ps-search ps-search--panel<?= $this->panelOpen ? ' results_open' : '' ?><?php if ($this->searchToggle): ?> ps-search--toggle ps-search--toggle-<?= $this->toggleStyle ?><?= $this->toggleOpen ? ' is-open' : '' ?><?php endif; ?>" data-prosearch="<?= $this->config ?>">
   <div class="elasticsearch-container-inside">
+<?php if ($this->searchToggle): ?>
+<button type="button" class="ps-search__toggle" aria-expanded="<?= $this->toggleOpen ? 'true' : 'false' ?>" aria-controls="<?= $this->barId ?>" data-ps-toggle hidden>
+  <?php if ($this->toggleIcon): ?><img src="<?= $this->toggleIcon ?>" alt="" class="ps-search__toggle-icon"><?php endif; ?>
+  <span class="ps-search__toggle-label<?php if (!$this->toggleLabelVisible): ?> invisible<?php endif; ?>"><?= $this->toggleLabel ?></span>
+</button>
+<div id="<?= $this->barId ?>" class="ps-search__bar ps-search__bar--<?= $this->toggleStyle ?>" data-ps-bar<?php if ('overlay' === $this->toggleStyle): ?> role="dialog" aria-modal="true" aria-label="<?= $this->formLabel ?>"<?php endif; ?>>
+<div class="ps-search__bar-inner">
+<button type="button" class="ps-search__bar-close" data-ps-bar-close hidden><span class="invisible"><?= $this->toggleCloseLabel ?></span></button>
+<?php endif; ?>
     <form id="<?= $this->formId ?>" class="ps-search__form" action="<?= $this->action ?>" method="post" role="search" aria-label="<?= $this->formLabel ?>">
       <input type="hidden" name="FORM_SUBMIT" value="prosearch_search">
       <input type="hidden" name="REQUEST_TOKEN" value="<?= $this->requestToken ?>">
@@ -29,6 +38,10 @@
         <div class="ps-search__content" data-ps-content><?= $this->panel ?></div>
       </div>
     <?php endif; ?>
+<?php if ($this->searchToggle): ?>
+</div>
+</div>
+<?php endif; ?>
   </div>
 </div>
 <?php $this->endblock(); ?>

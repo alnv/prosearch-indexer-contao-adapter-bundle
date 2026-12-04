@@ -62,16 +62,13 @@
             state: 'Status',
             active: 'aktiv',
             blocked: 'gesperrt',
-            nextExpiry: 'Nächster Verfall',
             none: 'keiner',
             net: 'netto',
             lots: 'Guthaben-Posten',
             purchased: 'Gekauft',
             original: 'Betrag',
             remaining: 'Rest',
-            expires: 'Verfällt',
             source: 'Herkunft',
-            expiringSoon: '{a} € verfallen am {d}. Bitte rechtzeitig verbrauchen.',
             lowCredit: 'Das Guthaben liegt unter der Benachrichtigungsschwelle ({p} % verbraucht).',
             blockedCredit: 'Embeddings pausiert: kein Guthaben. Dokumente werden ohne Vektoren übertragen (Volltextsuche funktioniert weiter) und nach dem Kauf automatisch nachgeholt.',
             blockedAuth: 'Embeddings pausiert: bluebot hat den API-Key abgelehnt. Bitte die Zugangsdaten prüfen.',
@@ -119,10 +116,11 @@
             ledger: 'Kontobewegungen',
             type: 'Art',
             service: 'Dienst',
+            services: {embedding: 'Embeddings (Suche)', chat: 'Chat (KI-Antwort)'},
             balance: 'Saldo',
             more: 'Mehr laden',
             buy: 'Guthaben kaufen',
-            buyHint: 'Beträge netto zzgl. USt., 12 Monate gültig. Der Kauf läuft über Paddle in einem neuen Tab.',
+            buyHint: 'Beträge netto zzgl. USt. Das Guthaben verfällt nicht. Der Kauf läuft über Paddle in einem neuen Tab.',
             recommended: 'Empfohlen',
             buyButton: 'Kaufen',
             noBuy: 'Zum Kaufen fehlt die Berechtigung („Guthaben kaufen“).',
@@ -146,11 +144,18 @@
             factorDefault: 'Standardwert, noch keine Messwerte',
             assumedContent: 'Installation jünger als 30 Tage: 20 % Änderungen pro Monat angenommen.',
             searchesInfo: '{n} Suchen/Monat × {t} Tokens × (1 − {h} % Cache-Treffer)',
+            monthlyChat: 'Pro Monat: KI-Antworten',
+            chatInfo: '{n} Antworten/Monat × (1 − {h} % Cache-Treffer) × {c} pro Antwort',
+            chatEstimated: 'geschätzt (noch wenige Antworten)',
+            chatMeasured: 'gemessen (letzte 30 Tage)',
+            chatPriceUnknown: 'Preis des Chat-Modells nicht verfügbar, nicht eingerechnet',
+            totalWithChat: '{t} Tokens = {e} + KI-Antworten {c} = {s}',
+            searchesPerPackageChat: 'ca. {n} Suchen inkl. KI-Antworten',
             coveredNote: 'Das verfügbare Guthaben deckt den geschätzten Bedarf der nächsten {m} Monate. Ein Kauf ist derzeit nicht nötig.',
-            smallNote: 'Der Bedarf ist sehr klein: Schon das kleinste Paket reicht für die gesamte Gültigkeit von 12 Monaten (nicht verbrauchtes Guthaben verfällt danach).',
+            smallNote: 'Der Bedarf ist sehr klein: Schon das kleinste Paket reicht für deutlich mehr als 12 Monate. Das Guthaben verfällt nicht.',
             largestNote: 'Der geschätzte Bedarf übersteigt das größte Paket. Mehrere Pakete kaufen oder die Dimensionen reduzieren.',
             priceUnknown: 'Der Preis konnte nicht von bluebot gelesen werden, deshalb gibt es keine Empfehlung.',
-            reach: 'Reichweite mit diesem Paket: {m} Monate (Guthaben verfällt nach 12 Monaten)',
+            reach: 'Reichweite mit diesem Paket: {m} Monate (Guthaben verfällt nicht)',
             noCredit: 'Kein Embedding-Guthaben: Suchanfragen laufen als reine Volltextsuche, neue Inhalte werden ohne Vektoren übertragen und nach dem Kauf automatisch nachgeholt.',
             searchesPerPackage: 'ca. {n} Suchen',
             price: 'Preis: {p} € netto pro 1 Mio. Tokens',
@@ -162,7 +167,7 @@
             saved: 'Gespeichert.',
             noManageNotifications: 'Zum Ändern fehlt die Berechtigung („Wallet verwalten“).',
             statuses: {pending: 'ausstehend', completed: 'abgeschlossen', failed: 'fehlgeschlagen', refunded: 'erstattet', partially_refunded: 'teilweise erstattet'},
-            ledgerTypes: {topup: 'Aufladung', usage: 'Verbrauch', adjustment: 'Korrektur', expiry: 'Verfall', refund: 'Erstattung', chargeback: 'Rückbuchung'}
+            ledgerTypes: {topup: 'Aufladung', usage: 'Verbrauch', usage_summary: 'Verbrauch (Monatssumme)', adjustment: 'Korrektur', expiry: 'Verfall', refund: 'Erstattung', chargeback: 'Rückbuchung'}
         },
         en: {
             title: 'Embeddings',
@@ -217,16 +222,13 @@
             state: 'State',
             active: 'active',
             blocked: 'blocked',
-            nextExpiry: 'Next expiry',
             none: 'none',
             net: 'net',
             lots: 'Credit lots',
             purchased: 'Purchased',
             original: 'Amount',
             remaining: 'Remaining',
-            expires: 'Expires',
             source: 'Source',
-            expiringSoon: '€ {a} expire on {d}. Please use them in time.',
             lowCredit: 'The credit is below the notification threshold ({p} % used).',
             blockedCredit: 'Embeddings paused: no credit. Documents are transferred without vectors (the full-text search keeps working) and caught up automatically after a purchase.',
             blockedAuth: 'Embeddings paused: bluebot rejected the API key. Please check the credentials.',
@@ -274,10 +276,11 @@
             ledger: 'Ledger',
             type: 'Type',
             service: 'Service',
+            services: {embedding: 'Embeddings (search)', chat: 'Chat (AI answer)'},
             balance: 'Balance',
             more: 'Load more',
             buy: 'Buy credit',
-            buyHint: 'Net amounts plus VAT, valid for 12 months. The purchase runs via Paddle in a new tab.',
+            buyHint: 'Net amounts plus VAT. The credit does not expire. The purchase runs via Paddle in a new tab.',
             recommended: 'Recommended',
             buyButton: 'Buy',
             noBuy: 'You are not allowed to buy credit ("buy credit").',
@@ -301,11 +304,18 @@
             factorDefault: 'default value, no measurements yet',
             assumedContent: 'Installation younger than 30 days: 20 % changes per month assumed.',
             searchesInfo: '{n} searches/month × {t} tokens × (1 − {h} % cache hits)',
+            monthlyChat: 'Per month: AI answers',
+            chatInfo: '{n} answers/month × (1 − {h} % cache hits) × {c} per answer',
+            chatEstimated: 'estimated (few answers so far)',
+            chatMeasured: 'measured (last 30 days)',
+            chatPriceUnknown: 'price of the chat model not available, not included',
+            totalWithChat: '{t} tokens = {e} + AI answers {c} = {s}',
+            searchesPerPackageChat: 'about {n} searches incl. AI answers',
             coveredNote: 'The available credit covers the estimated need of the next {m} months. No purchase is needed right now.',
-            smallNote: 'The need is very small: the smallest package lasts for the entire validity of 12 months (unused credit expires afterwards).',
+            smallNote: 'The need is very small: the smallest package lasts well beyond 12 months. The credit does not expire.',
             largestNote: 'The estimated need exceeds the largest package. Buy several packages or reduce the dimensions.',
             priceUnknown: 'The price could not be read from bluebot, so there is no recommendation.',
-            reach: 'Range with this package: {m} months (credit expires after 12 months)',
+            reach: 'Range with this package: {m} months (credit does not expire)',
             noCredit: 'No embedding credit: search queries run as pure full-text search, new content is transferred without vectors and caught up automatically after a purchase.',
             searchesPerPackage: 'about {n} searches',
             price: 'Price: € {p} net per 1M tokens',
@@ -317,7 +327,7 @@
             saved: 'Saved.',
             noManageNotifications: 'You are not allowed to edit these settings ("Manage Wallet").',
             statuses: {pending: 'pending', completed: 'completed', failed: 'failed', refunded: 'refunded', partially_refunded: 'partially refunded'},
-            ledgerTypes: {topup: 'Top-up', usage: 'Usage', adjustment: 'Adjustment', expiry: 'Expiry', refund: 'Refund', chargeback: 'Chargeback'}
+            ledgerTypes: {topup: 'Top-up', usage: 'Usage', usage_summary: 'Usage (monthly total)', adjustment: 'Adjustment', expiry: 'Expiry', refund: 'Refund', chargeback: 'Chargeback'}
         }
     };
 
@@ -644,25 +654,14 @@
             return section;
         }
 
-        var expiry = wallet.next_expiry;
         section.appendChild(h('div', {class: 'ps-emb__tiles'}, [
             this.tile(t.available, this.money(wallet.available), t.net, wallet.blocked || parseFloat(wallet.available || 0) <= 0 ? 'ps-emb__bad' : 'ps-emb__good'),
             this.tile(t.reserved, this.money(wallet.reserved), t.net),
-            this.tile(t.state, wallet.blocked || parseFloat(wallet.available || 0) <= 0 ? t.blocked : t.active, null, wallet.blocked || parseFloat(wallet.available || 0) <= 0 ? 'ps-emb__bad' : 'ps-emb__good'),
-            this.tile(t.nextExpiry, expiry ? this.date(expiry.expires_at) : t.none, expiry ? this.money(expiry.amount) : null)
+            this.tile(t.state, wallet.blocked || parseFloat(wallet.available || 0) <= 0 ? t.blocked : t.active, null, wallet.blocked || parseFloat(wallet.available || 0) <= 0 ? 'ps-emb__bad' : 'ps-emb__good')
         ]));
 
-        // warnings: lots expiring within 30 days, credit below the notification threshold
-        var soon = Date.now() + 30 * 86400000;
+        // warnings: no credit, credit below the notification threshold (credit does not expire)
         var notices = h('div', {});
-
-        (wallet.lots || []).forEach(function (lot) {
-            var expires = new Date(lot.expires_at).getTime();
-
-            if (!lot.expired_at && parseFloat(lot.remaining_amount) > 0 && expires < soon) {
-                notices.appendChild(self.notice(self.tr('expiringSoon', {a: self.money(lot.remaining_amount).replace(' €', ''), d: self.date(lot.expires_at)})));
-            }
-        });
 
         if ('credit' !== this.overview.blocked && (wallet.blocked || parseFloat(wallet.available || 0) <= 0)) {
             notices.appendChild(this.notice(this.t.noCredit, 'error'));
@@ -679,8 +678,8 @@
 
         if ((wallet.lots || []).length) {
             section.appendChild(h('h3', {text: t.lots}));
-            section.appendChild(this.table([t.purchased, t.source, t.original, t.remaining, t.expires], (wallet.lots || []).map(function (lot) {
-                return [self.date(lot.purchased_at), lot.source || '', {num: self.money(lot.original_amount)}, {num: self.money(lot.remaining_amount)}, lot.expired_at ? self.date(lot.expired_at) + ' ✕' : self.date(lot.expires_at)];
+            section.appendChild(this.table([t.purchased, t.source, t.original, t.remaining], (wallet.lots || []).map(function (lot) {
+                return [self.date(lot.purchased_at), lot.source || '', {num: self.money(lot.original_amount)}, {num: self.money(lot.remaining_amount)}];
             })));
         }
 
@@ -778,14 +777,14 @@
                 content.appendChild(h('p', {class: 'ps-emb__muted', text: t.splitUnavailable}));
             }
 
-            self.drawChart(canvas, usage.series);
+            self.drawChart(canvas, usage.series, usage.granularity);
         }).catch(function (error) {
             content.textContent = '';
             content.appendChild(self.errorNotice(error));
         });
     };
 
-    App.prototype.drawChart = function (canvas, series) {
+    App.prototype.drawChart = function (canvas, series, granularity) {
         if ('undefined' === typeof window.Chart) {
             return;
         }
@@ -804,7 +803,10 @@
             type: 'bar',
             data: {
                 labels: series.map(function (row) {
-                    return self.date(row.day + 'T00:00:00');
+                    // 12 months come per month (bluebot keeps older months only as monthly totals)
+                    return 'month' === granularity
+                        ? new Date(row.day + 'T00:00:00').toLocaleDateString(self.locale, {month: 'short', year: 'numeric'})
+                        : self.date(row.day + 'T00:00:00');
                 }),
                 datasets: [
                     {label: this.t.tokens, data: series.map(function (row) { return row.tokens; }), backgroundColor: accent, yAxisID: 'y'},
@@ -884,7 +886,7 @@
                 recommended ? h('span', {class: 'ps-emb__badge', text: t.recommended}) : null,
                 h('span', {class: 'ps-emb__package-amount', text: self.money(pkg.amount, 0)}),
                 h('span', {class: 'ps-emb__muted', text: t.net + ' · ' + (pkg.validity_months || 12) + ' Mon.'}),
-                searches ? h('span', {class: 'ps-emb__muted', text: self.tr('searchesPerPackage', {n: self.number(searches)})}) : null,
+                searches ? h('span', {class: 'ps-emb__muted', text: self.tr(rec.chat_monthly_cost > 0 ? 'searchesPerPackageChat' : 'searchesPerPackage', {n: self.number(searches)})}) : null,
                 recommended && null !== rec.reach_months ? h('span', {class: 'ps-emb__muted', text: self.tr('reach', {m: rec.reach_months > 120 ? '> 120' : '~ ' + String(rec.reach_months).replace('.', 'de' === self.config.language ? ',' : '.')})}) : null,
                 status,
                 button
@@ -918,10 +920,23 @@
             [t.oneTime, this.number(rec.one_time_tokens) + ' ' + t.tokens + cost(rec.one_time_tokens)],
             [t.monthlyContent, this.number(rec.monthly_content_tokens) + ' ' + t.tokens + cost(rec.monthly_content_tokens) + (rec.monthly_content_assumed ? ' – ' + t.assumedContent : '')],
             [t.monthlySearch, this.number(rec.monthly_search_tokens) + ' ' + t.tokens + cost(rec.monthly_search_tokens) + ' (' + this.tr('searchesInfo', {n: this.number(rec.monthly_searches), t: rec.query_tokens, h: Math.round((rec.cache_hit_rate || 0) * 100)}) + ')'],
-            [this.tr('totalNeed', {m: rec.months}), this.number(rec.total_tokens) + ' ' + t.tokens + cost(rec.total_tokens)],
+            [this.tr('totalNeed', {m: rec.months}), rec.chat_monthly_cost > 0 && null !== rec.total_cost ? this.tr('totalWithChat', {
+                t: this.number(rec.total_tokens),
+                e: this.money(rec.total_tokens * price / 1000000, 4),
+                c: this.money(rec.chat_monthly_cost * rec.months, 4),
+                s: this.money(rec.total_cost, 4)
+            }) : this.number(rec.total_tokens) + ' ' + t.tokens + cost(rec.total_tokens)],
             [t.minusCredit, this.money(rec.available, 4)],
             [t.remainingNeed, null === rec.need ? '–' : this.money(rec.need, 4)]
         ];
+
+        if (rec.chat_source) {
+            rows.splice(3, 0, [t.monthlyChat, null === rec.chat_cost_per_answer || undefined === rec.chat_cost_per_answer ? t.chatPriceUnknown : this.money(rec.chat_monthly_cost, 4) + ' (' + this.tr('chatInfo', {
+                n: this.number(rec.chat_monthly_answers),
+                h: Math.round((rec.chat_cache_rate || 0) * 100),
+                c: this.money(rec.chat_cost_per_answer, 5)
+            }) + ') – ' + ('measured' === rec.chat_source ? t.chatMeasured : t.chatEstimated)]);
+        }
 
         var list = h('dl', {class: 'ps-emb__calc'});
 
@@ -1143,7 +1158,7 @@
             self.ledgerCursor = page.has_more ? page.next_cursor : null;
             container.textContent = '';
             container.appendChild(self.table([t.date, t.type, t.service, t.amount, t.balance], self.ledgerItems.map(function (entry) {
-                return [self.date(entry.created_at), t.ledgerTypes[entry.type] || entry.type, 'embedding' === entry.service ? 'Embeddings' : (entry.service || '—'), {num: self.money(entry.amount, 6)}, {num: self.money(entry.balance_after, 6)}];
+                return [self.date(entry.created_at), t.ledgerTypes[entry.type] || entry.type, t.services[entry.service] || entry.service || '—', {num: self.money(entry.amount, 6)}, {num: self.money(entry.balance_after, 6)}];
             })));
 
             if (self.ledgerCursor) {

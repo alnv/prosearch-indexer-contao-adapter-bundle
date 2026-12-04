@@ -61,6 +61,112 @@ class BluebotClient
         ];
     }
 
+    /**
+     * OpenAI-compatible chat completion (scope inference:text), complete response.
+     *
+     * @param array<string, mixed> $payload model, messages, max_tokens …
+     *
+     * @return array{content: string, finish_reason: string, usage: array{prompt_tokens: int, completion_tokens: int, total_tokens: int}, credits_remaining: string|null, model: string}
+     */
+    public function chatCompletions(BluebotConnection $connection, array $payload, ?float $timeout = null): array
+    {
+        $payload['stream'] = false;
+        unset($payload['stream_options']);
+
+        [$data, $headers] = $this->request($connection, 'POST', 'v1/chat/completions', $payload, [], $timeout);
+        $choice = (array)($data['choices'][0] ?? []);
+
+        if (!\is_array($choice['message'] ?? null)) {
+            throw new UnavailableException('bluebot returned a chat response without message.', 502, 'invalid_response');
+        }
+
+        return [
+            'content' => (string)($choice['message']['content'] ?? ''),
+            'finish_reason' => (string)($choice['finish_reason'] ?? ''),
+            'usage' => self::tokenUsage($data['usage'] ?? null),
+            'credits_remaining' => isset($headers['x-credits-remaining'][0]) ? (string)$headers['x-credits-remaining'][0] : null,
+            'model' => (string)($data['model'] ?? $payload['model'] ?? ''),
+        ];
+    }
+
+    /**
+     * Streamed chat completion (server-sent events): $onDelta receives every text fragment of the answer
+     * as soon as it arrives (reasoning fragments of reasoning models are skipped). Errors before the first
+     * byte throw the same exceptions as chatCompletions(), a broken stream throws UnavailableException.
+     *
+     * @param array<string, mixed>   $payload
+     * @param callable(string): void $onDelta
+     *
+     * @return array{content: string, finish_reason: string, usage: array{prompt_tokens: int, completion_tokens: int, total_tokens: int}, credits_remaining: string|null, model: string}
+     */
+    public function streamChatCompletions(BluebotConnection $connection, array $payload, callable $onDelta, ?float $timeout = null): array
+    {
+        $payload['stream'] = true;
+        $payload['stream_options'] = ['include_usage' => true];
+        $timeout ??= $this->timeout;
+
+        $options = [
+            'timeout' => $timeout,
+            'max_duration' => $timeout + 1.0,
+            'verify_peer' => $this->verifyTls,
+            'verify_host' => $this->verifyTls,
+            'buffer' => false,
+            'headers' => ['Accept' => 'text/event-stream', 'Content-Type' => 'application/json'],
+            'body' => json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
+        ];
+
+        if ($connection->hasApiKey()) {
+            $options['auth_bearer'] = $connection->getApiKey();
+        }
+
+        $result = ['content' => '', 'finish_reason' => '', 'usage' => self::tokenUsage(null), 'credits_remaining' => null, 'model' => (string)($payload['model'] ?? '')];
+
+        try {
+            $response = $this->client->request('POST', $connection->url . '/v1/chat/completions', $options);
+            $status = $response->getStatusCode();
+            $headers = $response->getHeaders(false);
+
+            if ($status < 200 || $status >= 300) {
+                $data = json_decode($response->getContent(false), true);
+
+                throw $this->createException($status, \is_array($data) ? $data : [], (int)($headers['retry-after'][0] ?? 0));
+            }
+
+            $result['credits_remaining'] = isset($headers['x-credits-remaining'][0]) ? (string)$headers['x-credits-remaining'][0] : null;
+            $buffer = '';
+            $done = false;
+
+            foreach ($this->client->stream($response, $timeout) as $chunk) {
+                if ($chunk->isTimeout()) {
+                    $response->cancel();
+
+                    throw new UnavailableException('bluebot: the chat answer timed out.', 504, 'timeout');
+                }
+
+                $buffer .= $chunk->getContent();
+
+                while (preg_match('/\r?\n\r?\n/', $buffer, $match, PREG_OFFSET_CAPTURE)) {
+                    $event = substr($buffer, 0, $match[0][1]);
+                    $buffer = substr($buffer, $match[0][1] + \strlen($match[0][0]));
+
+                    if ($done = $this->readEvent($event, $result, $onDelta)) {
+                        break 2;
+                    }
+                }
+            }
+
+            if (!$done && '' !== trim($buffer)) {
+                $this->readEvent($buffer, $result, $onDelta);
+            }
+        } catch (TransportExceptionInterface $e) {
+            $this->logger?->warning('bluebot chat stream failed ({url}): {message}', ['url' => $connection->url, 'message' => $e->getMessage()]);
+
+            throw new UnavailableException('bluebot AI Cloud is not reachable: ' . $e->getMessage(), 0, 'unreachable', [], $e);
+        }
+
+        return $result;
+    }
+
     public function models(BluebotConnection $connection): array
     {
         return $this->get($connection, 'v1/models');
@@ -215,6 +321,74 @@ class BluebotClient
         }
 
         throw $this->createException($status, $data, (int)($responseHeaders['retry-after'][0] ?? 0));
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     *
+     * @return bool the stream ended ([DONE])
+     */
+    private function readEvent(string $event, array &$result, callable $onDelta): bool
+    {
+        $data = '';
+
+        foreach (preg_split('/\r?\n/', $event) ?: [] as $line) {
+            if (str_starts_with($line, 'data:')) {
+                $data .= ltrim(substr($line, 5), ' ');
+            }
+        }
+
+        if ('' === $data) {
+            return false;
+        }
+
+        if ('[DONE]' === trim($data)) {
+            return true;
+        }
+
+        $json = json_decode($data, true);
+
+        if (!\is_array($json)) {
+            return false;
+        }
+
+        if (\is_array($json['error'] ?? null)) {
+            throw $this->createException((int)($json['error']['status'] ?? 502) ?: 502, $json, 0);
+        }
+
+        if (\is_array($json['usage'] ?? null)) {
+            $result['usage'] = self::tokenUsage($json['usage']);
+        }
+
+        if (isset($json['model']) && \is_string($json['model'])) {
+            $result['model'] = $json['model'];
+        }
+
+        $choice = (array)($json['choices'][0] ?? []);
+        $text = $choice['delta']['content'] ?? null;
+
+        if (\is_string($text) && '' !== $text) {
+            $result['content'] .= $text;
+            $onDelta($text);
+        }
+
+        if (\is_string($choice['finish_reason'] ?? null)) {
+            $result['finish_reason'] = $choice['finish_reason'];
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array{prompt_tokens: int, completion_tokens: int, total_tokens: int}
+     */
+    private static function tokenUsage(mixed $usage): array
+    {
+        $usage = \is_array($usage) ? $usage : [];
+        $prompt = (int)($usage['prompt_tokens'] ?? 0);
+        $completion = (int)($usage['completion_tokens'] ?? 0);
+
+        return ['prompt_tokens' => $prompt, 'completion_tokens' => $completion, 'total_tokens' => (int)($usage['total_tokens'] ?? $prompt + $completion)];
     }
 
     private function createException(int $status, array $data, int $retryAfter): BluebotException

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Stats;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ChatPricing;
+
 class SearchDashboard
 {
     public const TOP_TERMS_LIMIT = 50;
@@ -11,7 +13,12 @@ class SearchDashboard
     public const TREND_MIN_VOLUME = 3;
     public const PER_PAGE_OPTIONS = [10, 25, 50, 100];
 
-    public function __construct(private readonly SearchStatsRepository $repository, private readonly SearchStatsLogger $statsLogger)
+    public function __construct(
+        private readonly SearchStatsRepository $repository,
+        private readonly SearchStatsLogger $statsLogger,
+        private readonly ?AnswerLogRepository $answerLog = null,
+        private readonly ?ChatPricing $chatPricing = null,
+    )
     {
     }
 
@@ -82,6 +89,32 @@ class SearchDashboard
             'topTerms' => ['items' => $topTerms],
             'trends' => $this->getTrends($period, $hasPrevious),
             'zeroTerms' => $this->repository->getTopTerms($start, $end, self::LIST_LIMIT, 0, true),
+            'answers' => $this->getAnswers($start, $end),
+        ];
+    }
+
+    /**
+     * AI answers of the period incl. thumbs up/down and costs; null before the first answer.
+     */
+    private function getAnswers(?int $start, int $end): ?array
+    {
+        if (null === $this->answerLog || 0 === $this->answerLog->totals(null, time() + 1)['requests']) {
+            return null;
+        }
+
+        $totals = $this->answerLog->totals($start, $end);
+        $cost = $this->chatPricing?->costOf($totals['prompt_tokens'], $totals['completion_tokens']);
+
+        return [
+            'totals' => $totals,
+            'answerRate' => $this->rate($totals['answered'], $totals['requests']),
+            'cacheRate' => $this->rate($totals['cached'], $totals['answered']),
+            'satisfaction' => $this->rate($totals['up'], $totals['up'] + $totals['down']),
+            'cost' => null === $cost ? null : round($cost, 4),
+            'costPerAnswer' => null === $cost || 0 === $totals['answered'] - $totals['cached'] ? null : round($cost / ($totals['answered'] - $totals['cached']), 5),
+            'currency' => $this->chatPricing?->getPrices()['currency'] ?? 'EUR',
+            'downTerms' => $this->answerLog->ratedTerms($start, $end, AnswerLogRepository::DOWN, self::LIST_LIMIT),
+            'upTerms' => $this->answerLog->ratedTerms($start, $end, AnswerLogRepository::UP, self::LIST_LIMIT),
         ];
     }
 

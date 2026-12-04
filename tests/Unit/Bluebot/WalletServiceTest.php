@@ -67,20 +67,24 @@ final class WalletServiceTest extends TestCase
         ], $urls);
     }
 
-    public function testLedgerClassifiesLegacyEmbeddingChargesByPublishedModelType(): void
+    public function testLedgerClassifiesChargesByPublishedModelType(): void
     {
         $rows = [
             ['type' => 'usage', 'metadata' => ['model' => 'embed-model']],
             ['type' => 'usage', 'metadata' => ['model' => 'unknown-model']],
             ['type' => 'topup', 'metadata' => ['model' => 'embed-model']],
+            ['type' => 'usage', 'metadata' => ['model' => 'gpt-oss-120b']],
+            ['type' => 'usage', 'metadata' => ['model' => 'gpt-oss-120b', 'service' => 'text']],
         ];
         $http = new MockHttpClient([
             new JsonMockResponse(['data' => $rows]),
-            new JsonMockResponse(['data' => [['id' => 'embed-model', 'type' => 'embedding']]]),
+            new JsonMockResponse(['data' => [['id' => 'embed-model', 'type' => 'embedding'], ['id' => 'gpt-oss-120b', 'type' => 'chat']]]),
         ]);
         $wallet = new WalletService(new BluebotClient($http), new ArrayAdapter());
 
         $rows[0]['service'] = 'embedding';
+        $rows[3]['service'] = 'chat';
+        $rows[4]['service'] = 'chat';
         self::assertSame($rows, $wallet->ledger(new BluebotConnection('https://bluebot.test', 'key'))['data']);
         self::assertSame(2, $http->getRequestsCount());
     }

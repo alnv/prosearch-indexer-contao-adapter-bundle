@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\Exception\BluebotException;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ChatPricing;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ChatSettings;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingBlocker;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingCache;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingPricing;
@@ -14,6 +16,7 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\PackageRecommender;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\LicenseProvider;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Security\SecretBox;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\AnswerLogRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\SearchStatsRepository;
 use Doctrine\DBAL\Connection;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -40,6 +43,9 @@ class BluebotAccount
         private readonly SecretBox          $secretBox,
         private readonly Connection         $connection,
         private readonly ?CacheInterface    $cache = null,
+        private readonly ?AnswerLogRepository $answerLog = null,
+        private readonly ?ChatPricing       $chatPricing = null,
+        private readonly ?ChatSettings      $chatSettings = null,
     )
     {
     }
@@ -102,20 +108,47 @@ class BluebotAccount
 
         $query = ['model' => $this->settings->getModel(), 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')];
         $connection = $this->bluebot->indexingConnection();
-        $days = $this->cached('usage_day_' . $period, $refresh, fn(): array => $this->client->usage($connection, $query + ['group_by' => 'day']));
+        // 12 months are shown per month: bluebot keeps single usage records only for the last months and
+        // archives older ones as monthly totals, which group_by=month includes.
+        $monthly = '12m' === $period;
+        $rows = $this->cached('usage_' . ($monthly ? 'month' : 'day') . '_' . $period, $refresh, function () use ($connection, $query, $monthly): array {
+            if (!$monthly) {
+                return $this->client->usage($connection, $query + ['group_by' => 'day']);
+            }
+
+            try {
+                return $this->client->usage($connection, $query + ['group_by' => 'month']);
+            } catch (BluebotException $e) {
+                if ('invalid_group_by' !== $e->getErrorCode()) {
+                    throw $e;
+                }
+
+                // Older bluebot versions without group_by=month: sum the days per month.
+                $byMonth = [];
+                foreach ((array)($this->client->usage($connection, $query + ['group_by' => 'day'])['data'] ?? []) as $row) {
+                    $month = substr((string)($row['day'] ?? ''), 0, 7);
+                    $byMonth[$month] ??= ['month' => $month, 'requests' => 0, 'total_tokens' => 0, 'cost' => 0.0];
+                    $byMonth[$month]['requests'] += (int)($row['requests'] ?? 0);
+                    $byMonth[$month]['total_tokens'] += (int)($row['total_tokens'] ?? 0);
+                    $byMonth[$month]['cost'] += (float)($row['cost'] ?? 0);
+                }
+
+                return ['data' => array_values($byMonth)];
+            }
+        });
         $keys = $this->cached('usage_key_' . $period, $refresh, fn(): array => $this->client->usage($connection, $query + ['group_by' => 'api_key']));
 
-        $byDay = [];
+        $byBucket = [];
 
-        foreach ((array)($days['data'] ?? []) as $row) {
-            $byDay[(string)($row['day'] ?? '')] = $row;
+        foreach ((array)($rows['data'] ?? []) as $row) {
+            $byBucket[(string)($row[$monthly ? 'month' : 'day'] ?? '')] = $row;
         }
 
         $series = [];
         $totals = ['requests' => 0, 'tokens' => 0, 'cost' => 0.0];
 
-        for ($day = $from; $day < $to; $day = $day->modify('+1 day')) {
-            $row = $byDay[$day->format('Y-m-d')] ?? [];
+        for ($day = $from; $day < $to; $day = $day->modify($monthly ? '+1 month' : '+1 day')) {
+            $row = $byBucket[$day->format($monthly ? 'Y-m' : 'Y-m-d')] ?? [];
             $series[] = ['day' => $day->format('Y-m-d'), 'requests' => (int)($row['requests'] ?? 0), 'tokens' => (int)($row['total_tokens'] ?? 0), 'cost' => (float)($row['cost'] ?? 0)];
             $totals['requests'] += (int)($row['requests'] ?? 0);
             $totals['tokens'] += (int)($row['total_tokens'] ?? 0);
@@ -144,6 +177,7 @@ class BluebotAccount
             'period' => $period,
             'from' => $from->format('Y-m-d'),
             'to' => $to->modify('-1 day')->format('Y-m-d'),
+            'granularity' => $monthly ? 'month' : 'day',
             'series' => $series,
             'totals' => $totals,
             'split' => $split,
@@ -269,14 +303,30 @@ class BluebotAccount
      */
     public function createSearchKey(string $host = ''): void
     {
-        $key = $this->client->createKey($this->bluebot->indexingConnection(), 'ProSearch Suche' . ('' !== $host ? ' (' . mb_substr($host, 0, 80) . ')' : ''), ['inference:embedding']);
+        $this->createKey('bluebotSearchApiKey', 'ProSearch Suche', ['inference:embedding'], $host);
+    }
+
+    /**
+     * Creates the key of the AI answers with the indexing key (scope keys:manage).
+     */
+    public function createChatKey(string $host = ''): void
+    {
+        $this->createKey('bluebotChatApiKey', 'ProSearch KI-Antwort', ['inference:text'], $host);
+    }
+
+    /**
+     * @param list<string> $scopes
+     */
+    private function createKey(string $field, string $name, array $scopes, string $host): void
+    {
+        $key = $this->client->createKey($this->bluebot->indexingConnection(), $name . ('' !== $host ? ' (' . mb_substr($host, 0, 80) . ')' : ''), $scopes);
         $plain = (string)($key['key'] ?? '');
 
         if ('' === $plain) {
             throw new BluebotException('bluebot did not return the new API key.', 502, 'invalid_response');
         }
 
-        $this->storeKeys(['bluebotSearchApiKey' => $this->secretBox->encrypt($plain), 'bluebotSearchApiKeyId' => (string)($key['id'] ?? '')]);
+        $this->storeKeys([$field => $this->secretBox->encrypt($plain), $field . 'Id' => (string)($key['id'] ?? '')]);
     }
 
     /**
@@ -451,15 +501,65 @@ class BluebotAccount
             'query_tokens' => (float)$queryTokens,
             'cache_hit_rate' => (float)($local['searches']['hit_rate'] ?? 0),
             'months' => (int)($packages[0]['validity_months'] ?? 12),
-        ]);
+        ] + ($chat = $this->chatInput($local)));
 
         $recommendation['query_tokens'] = round((float)$queryTokens, 1);
         $recommendation['query_tokens_source'] = $queryTokensSource;
         $recommendation['monthly_content_assumed'] = (bool)($local['monthly_content_tokens']['assumed'] ?? false);
         $recommendation['monthly_searches'] = (float)($local['searches']['monthly'] ?? 0);
         $recommendation['hit_rate_source'] = (string)($local['searches']['hit_rate_source'] ?? 'estimated');
+        $recommendation['chat_source'] = $chat['chat_source'] ?? null;
 
         return $recommendation;
+    }
+
+    /**
+     * AI answers per month for the package recommendation: measured from tl_search_answer_log (last 30 days,
+     * scaled if the log is younger), otherwise estimated while a module shows AI answers (one answer per
+     * search, query cache rate of the search, context budget + 500 prompt tokens and 600 completion tokens).
+     *
+     * @return array{chat_monthly_answers?: float, chat_cache_rate?: float, chat_cost_per_answer?: float|null, chat_source?: string}
+     */
+    private function chatInput(array $local): array
+    {
+        if (null === $this->answerLog || null === $this->chatPricing) {
+            return [];
+        }
+
+        $since = time() - 30 * 86400;
+        $usage = $this->answerLog->usageSince($since);
+
+        try {
+            $modules = (int)$this->connection->fetchOne("SELECT COUNT(*) FROM tl_module WHERE type IN ('prosearch', 'prosearch_type_ahead') AND psSemanticSearch='1' AND psAiAnswer='1'");
+        } catch (\Throwable) {
+            $modules = 0;
+        }
+
+        if (0 === $modules && 0 === $usage['requests']) {
+            return [];
+        }
+
+        if ($usage['requests'] >= 20) {
+            $coveredDays = max(1.0, (time() - max($usage['first'], $since)) / 86400);
+            $answers = $usage['requests'] / min(30.0, $coveredDays) * 30;
+            $cacheRate = 1 - $usage['billed'] / $usage['requests'];
+            $source = 'measured';
+        } else {
+            $answers = (float)($local['searches']['monthly'] ?? 0);
+            $cacheRate = (float)($local['searches']['hit_rate'] ?? 0);
+            $source = 'estimated';
+        }
+
+        $cost = $usage['billed'] >= 10
+            ? $this->chatPricing->costOf($usage['prompt_tokens'], $usage['completion_tokens'])
+            : $this->chatPricing->costOf(($this->chatSettings?->getContextTokens() ?? 3000) + 500, 600);
+
+        return [
+            'chat_monthly_answers' => $answers,
+            'chat_cache_rate' => $cacheRate,
+            'chat_cost_per_answer' => null === $cost ? null : ($usage['billed'] >= 10 ? $cost / $usage['billed'] : $cost),
+            'chat_source' => $source,
+        ];
     }
 
     private function storeKeys(array $data): void

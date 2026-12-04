@@ -47,8 +47,7 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotUrl'] = ['bluebot URL', 'Le
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingDimensions'] = ['Dimensions', 'Length of the vectors (default 1024). A change requires an index rebuild (prosearch:index:rebuild).'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotApiKey'] = ['API key indexing', 'Key with the scopes inference:embedding, billing:read (buying: billing:write, creating the search key: keys:manage). Stored encrypted. Leave empty to keep the stored key.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotSearchApiKey'] = ['API key search', 'Separate key (scope inference:embedding) for search queries, so a running indexing never uses up the rate limit of the search. Stored encrypted.'];
-$GLOBALS['TL_LANG']['tl_search_credentials']['hybridVectorWeight'] = ['Vector weight', 'Share of the vector search in the combined score (0–1, default 0.7 → BM25 0.3).'];
-$GLOBALS['TL_LANG']['tl_search_credentials']['hybridMinScore'] = ['Minimum score (optional)', 'Hits below this combined score (0–1) are hidden, e.g. 0.2. Empty = no limit.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['bluebotChatApiKey'] = ['API key AI answer', 'Separate key (scope inference:text) for the AI answers of the search. Leave empty: it is created automatically with the indexing key as soon as a front end module uses "Show AI answer". Stored encrypted.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['engineHybrid'] = ['Hybrid search', 'k-NN and neural search plugin available (hybrid query, normalization processor).'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotKeyInvalid'] = 'This is not a valid bluebot API key (sk_live_…).';
 $GLOBALS['TL_LANG']['tl_search_credentials']['weightInvalid'] = 'Enter a value between 0 and 1, e.g. 0.7.';

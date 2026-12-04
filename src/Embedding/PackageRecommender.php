@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Embedding;
 
 /**
- * Recommends the smallest embedding package that covers the expected need for the validity of the
- * credit (12 months):
+ * Recommends the smallest embedding package that covers the expected need for the planning horizon
+ * (12 months; the credit itself does not expire):
  *
  *   one-time  = tokens of all chunk texts without cached vector × token factor
  *   monthly   = changed/new content (last 30 days) × token factor
  *             + searches per month × tokens per query × (1 − query cache hit rate)
- *   need      = (one-time + months × monthly) × price − available credit
+ *   chat      = AI answers per month × (1 − answer cache rate) × cost per billed answer (own prices of the
+ *               chat model, therefore added as amount, not as tokens)
+ *   need      = (one-time + months × monthly) × price + months × chat − available credit
  *
  * The token factor converts the built-in tokenizer (an approximation) into billed tokens: measured
  * from the cache (billed tokens / estimated tokens) as soon as enough vectors exist, else 1.3.
@@ -37,7 +39,10 @@ final class PackageRecommender
      *     monthly_searches: float,
      *     query_tokens: float,
      *     cache_hit_rate: float,
-     *     months?: int
+     *     months?: int,
+     *     chat_monthly_answers?: float,
+     *     chat_cache_rate?: float,
+     *     chat_cost_per_answer?: float|null
      * } $input
      *
      * @return array<string, mixed>
@@ -56,6 +61,11 @@ final class PackageRecommender
         $monthlySearch = (int)ceil(max(0.0, $input['monthly_searches']) * max(0.0, $input['query_tokens']) * (1 - $hitRate));
         $monthly = $monthlyContent + $monthlySearch;
         $total = $oneTime + $months * $monthly;
+
+        $chatAnswers = max(0.0, (float)($input['chat_monthly_answers'] ?? 0));
+        $chatCacheRate = max(0.0, min(1.0, (float)($input['chat_cache_rate'] ?? 0)));
+        $chatCostPerAnswer = isset($input['chat_cost_per_answer']) ? max(0.0, (float)$input['chat_cost_per_answer']) : null;
+        $chatMonthly = null !== $chatCostPerAnswer ? $chatAnswers * (1 - $chatCacheRate) * $chatCostPerAnswer : 0.0;
 
         $packages = array_values(array_filter($input['packages'], static fn(array $p): bool => (float)$p['amount'] > 0));
         usort($packages, static fn(array $a, array $b): int => (float)$a['amount'] <=> (float)$b['amount']);
@@ -80,6 +90,10 @@ final class PackageRecommender
             'small_need' => false,
             'reach_months' => null,
             'searches_per_package' => [],
+            'chat_monthly_answers' => round($chatAnswers, 1),
+            'chat_cache_rate' => round($chatCacheRate, 3),
+            'chat_cost_per_answer' => null === $chatCostPerAnswer ? null : round($chatCostPerAnswer, 6),
+            'chat_monthly_cost' => round($chatMonthly, 6),
             'note' => '',
         ];
 
@@ -89,10 +103,14 @@ final class PackageRecommender
             return $result;
         }
 
-        $totalCost = $total * $price / 1_000_000;
-        $monthlyCost = $monthly * $price / 1_000_000;
+        $totalCost = $total * $price / 1_000_000 + $months * $chatMonthly;
+        $monthlyCost = $monthly * $price / 1_000_000 + $chatMonthly;
         $need = $totalCost - $available;
         $queryCost = max(0.0, $input['query_tokens']) * (1 - $hitRate) * $price / 1_000_000;
+
+        // searches per package incl. the share of the AI answers per search
+        $searches = max(0.0, (float)$input['monthly_searches']);
+        $queryCost += $searches > 0 ? $chatMonthly / $searches : 0.0;
 
         $result['total_cost'] = round($totalCost, 6);
         $result['monthly_cost'] = round($monthlyCost, 6);

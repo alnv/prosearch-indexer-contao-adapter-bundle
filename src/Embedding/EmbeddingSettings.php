@@ -86,25 +86,41 @@ class EmbeddingSettings
     }
 
     /**
-     * Weight of the vector part (0–1, default 0.7); BM25 gets 1 − weight.
+     * Weight of the vector part (0–1, default 0.7); BM25 gets 1 − weight. The value of the front end module
+     * ($moduleValue) wins over the former value of the credentials.
      */
-    public function getVectorWeight(): float
+    public function getVectorWeight(?string $moduleValue = null): float
     {
-        $value = str_replace(',', '.', trim((string)($this->credentials()['hybridVectorWeight'] ?? '')));
+        return self::parseWeight($moduleValue) ?? self::parseWeight((string)($this->credentials()['hybridVectorWeight'] ?? '')) ?? 0.7;
+    }
+
+    /**
+     * Minimum combined score (0–1) of the hybrid search, null = no limit. The value of the front end module
+     * wins over the former value of the credentials.
+     */
+    public function getMinScore(?string $moduleValue = null): ?float
+    {
+        if (null !== $moduleValue && '' !== trim($moduleValue)) {
+            return self::parseMinScore($moduleValue);
+        }
+
+        return self::parseMinScore((string)($this->credentials()['hybridMinScore'] ?? ''));
+    }
+
+    public static function parseWeight(?string $value): ?float
+    {
+        $value = str_replace(',', '.', trim((string)$value));
 
         if ('' === $value || !is_numeric($value)) {
-            return 0.7;
+            return null;
         }
 
         return round(max(0.0, min(1.0, (float)$value)), 2);
     }
 
-    /**
-     * Minimum combined score (0–1) of the hybrid search, null = no limit.
-     */
-    public function getMinScore(): ?float
+    public static function parseMinScore(?string $value): ?float
     {
-        $value = str_replace(',', '.', trim((string)($this->credentials()['hybridMinScore'] ?? '')));
+        $value = str_replace(',', '.', trim((string)$value));
 
         return '' !== $value && is_numeric($value) && (float)$value > 0 ? min(1.0, (float)$value) : null;
     }

@@ -43,6 +43,8 @@ class SearchPanelRenderer
         $keyword = trim(StringUtil::decodeEntities(str_replace('\\/', '/', (string)($result['keywords']['keyword'] ?? ''))));
         $results = $result['results'] ?? [];
         $grouped = (bool)($context['grouped'] ?? false);
+        $display = $context['display'] ?? null;
+        $display = $display instanceof DisplayOptions ? $display : new DisplayOptions();
         $activeCategories = array_values($context['activeCategories'] ?? []);
         $onlyCategories = array_values($context['onlyCategories'] ?? []);
 
@@ -100,7 +102,7 @@ class SearchPanelRenderer
 
         $categories = [];
 
-        if ($grouped && ($context['categories'] ?? true)) {
+        if ($grouped && ($context['categories'] ?? true) && $display->shows('categoryFilter')) {
             $counts = [];
 
             $groupLabels = [];
@@ -128,6 +130,23 @@ class SearchPanelRenderer
             }
         }
 
+        // without group headings the categories form one list; a hit in several categories is listed once
+        if ($grouped && !$display->shows('groupHeadings') && $groups) {
+            $seen = [];
+            $merged = [];
+
+            foreach ($groups as $group) {
+                foreach ($group['hits'] as $hit) {
+                    if (!isset($seen[$hit['url']])) {
+                        $seen[$hit['url']] = true;
+                        $merged[] = $hit;
+                    }
+                }
+            }
+
+            $groups = [['value' => '', 'key' => '', 'label' => '', 'hits' => $merged]];
+        }
+
         $headingLevel = min(6, max(2, (int)($context['headingLevel'] ?? 2)));
 
         return [
@@ -144,10 +163,12 @@ class SearchPanelRenderer
             'status' => StringUtil::specialchars($status),
             'statusText' => $status,
             'error' => $error,
-            'didYouMean' => array_map(static fn($value): string => StringUtil::specialchars((string)$value), array_values(array_filter((array)($results['didYouMean'] ?? []), 'is_scalar'))),
+            'didYouMean' => $display->shows('didYouMean') ? array_map(static fn($value): string => StringUtil::specialchars((string)$value), array_values(array_filter((array)($results['didYouMean'] ?? []), 'is_scalar'))) : [],
             'categories' => $categories,
             'activeCategories' => array_map(static fn(string $value): string => StringUtil::specialchars($value), $activeCategories),
             'searchAfter' => StringUtil::specialchars((string)($results['searchAfter'] ?? '')),
+            // the visible "x results for …" line; the screen reader announcement (status) stays
+            'showStatus' => $display->shows('status'),
             'hasMore' => !$error && $count > 0 && ($loaded + $count) < $total && '' !== (string)($results['searchAfter'] ?? ''),
             'labels' => [
                 'didYouMean' => trim((string)($lang['didYouMeanLabel'] ?? 'Did you mean')),

@@ -248,6 +248,181 @@
   }
 }
 
+// search button (psSearchToggle): opens the search bar inline or as overlay. Without JavaScript the
+// buttons stay hidden and the bar is shown as before.
+//   .ps-search { --ps-toggle-size: 42px; --ps-overlay-backdrop: rgba(0, 0, 0, .6); --ps-overlay-width: 900px; }
+.ps-search--toggle {
+  .ps-search__toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    min-width: var(--ps-toggle-size, 42px);
+    height: var(--ps-toggle-size, 42px);
+    padding: 0 8px;
+    font: inherit;
+    color: inherit;
+
+    img {
+      width: 24px;
+      height: 24px;
+    }
+  }
+
+  .ps-search__bar-close {
+    position: relative;
+    flex: 0 0 auto;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 25%;
+      width: 50%;
+      height: 2px;
+      background: currentColor;
+      transform: rotate(45deg);
+    }
+
+    &::after {
+      transform: rotate(-45deg);
+    }
+  }
+
+  .ps-search__bar-inner {
+    position: relative;
+  }
+}
+
+// with JavaScript (class "ps-js" from prosearch-js.js) the button is there and the bar closed right from the start
+.ps-js .ps-search--toggle {
+  .ps-search__toggle[hidden] {
+    display: inline-flex !important;
+  }
+
+  .ps-search__bar-close[hidden] {
+    display: flex !important;
+  }
+
+  &:not(.is-open) .ps-search__bar {
+    display: none !important;
+  }
+}
+
+.ps-search--toggle-inline {
+  // own layer above the dimmed page of the open results panel (::before, z-index 100). Otherwise form and panel
+  // (z-index 150) can end up below it as soon as the bar forms a stacking context (e.g. its opening animation).
+  .ps-search__bar {
+    position: relative;
+    z-index: 150;
+  }
+
+  .ps-search__bar-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+
+    > .ps-search__bar-close {
+      order: 2;
+    }
+
+    > form {
+      flex: 1 1 0;
+      min-width: 0;
+      order: 1;
+    }
+
+    > :not(form):not(.ps-search__bar-close) {
+      order: 3;
+      flex: 0 0 100%;
+      // flex items do not shrink below their content: keep the results panel within the bar (mobile)
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+  }
+
+  &.is-open .ps-search__bar {
+    animation: ps-bar-in .15s ease-out;
+  }
+}
+
+.ps-search--toggle-overlay {
+  .ps-search__bar {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    overflow-y: auto;
+    padding: 10vh 20px 20px;
+    background: var(--ps-overlay-backdrop, rgba(0, 0, 0, .6));
+    backdrop-filter: blur(6px);
+  }
+
+  .ps-search__bar-inner {
+    max-width: var(--ps-overlay-width, 900px);
+    margin: 0 auto;
+    padding: 20px 52px 20px 20px;
+    background: #fff;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+  }
+
+  .ps-search__bar-close {
+    position: absolute;
+    top: 20px;
+    right: 6px;
+  }
+
+  // the results panel scrolls with the layer instead of floating over the page
+  .elasticsearch-results-panel {
+    position: static;
+    margin-top: 15px;
+  }
+
+  &.results_open::before {
+    display: none;
+  }
+
+  &.is-open .ps-search__bar-inner {
+    animation: ps-bar-in .15s ease-out;
+  }
+
+  @media (max-width: 767px) {
+    .ps-search__bar {
+      padding: 0;
+    }
+
+    .ps-search__bar-inner {
+      min-height: 100%;
+      box-shadow: none;
+    }
+  }
+}
+
+body.ps-search-overlay-open {
+  overflow: hidden;
+}
+
+@keyframes ps-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+// type of a document hit (psShowDocType): "PDF", "DOCX" …
+.ps-search .doc-type {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: middle;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ps-search *,
   .ps-search *::before,
@@ -261,5 +436,251 @@
 @media (forced-colors: active) {
   .ps-combobox .ps-combobox__option.is-active {
     outline: 2px solid Highlight;
+  }
+}
+// AI answer above the results (prosearch-search.js, /prosearch/search/answer)
+//
+// Colours, fonts and spacing are custom properties: override them in the theme, e.g.
+//   .ps-search { --ps-answer-accent: var(--brand); --ps-answer-font: inherit; }
+.ps-search__answer {
+  --_accent: var(--ps-answer-accent, #005fcc);
+  --_text: var(--ps-answer-color, #212121);
+  --_muted: var(--ps-answer-muted, #555);
+  --_border: var(--ps-answer-border, #c9d3e0);
+  --_bg: var(--ps-answer-bg, #f5f8fc);
+  --_code-bg: var(--ps-answer-code-bg, #e8edf4);
+  --_pressed-bg: var(--ps-answer-pressed-bg, #dce8f8);
+  --_button-bg: var(--ps-answer-button-bg, #fff);
+  --_button-border: var(--ps-answer-button-border, #767676);
+  --_gap: var(--ps-answer-gap, 20px);
+  --_space: var(--ps-answer-space, 10px);
+
+  box-sizing: border-box;
+  // full row in the flex/wrap layout of .ps-search__content (otherwise it shrinks to its content
+  // while loading and jumps to full width with the first long line)
+  flex: 0 0 100%;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  // room for a typical answer while it is generated: the results move down once, not with every line
+  min-height: 0;
+  margin: 0 0 var(--_gap);
+  padding: 15px 20px;
+  border: 1px solid var(--_border);
+  border-left: 4px solid var(--_accent);
+  background: var(--_bg);
+  color: var(--_text);
+  font-family: var(--ps-answer-font, inherit);
+  font-size: var(--ps-answer-font-size, inherit);
+  line-height: var(--ps-answer-line-height, 1.5);
+  overflow-wrap: anywhere;
+  transition: min-height .3s ease;
+  animation: ps-answer-in .2s ease-out;
+
+  &[aria-busy="true"] {
+    min-height: var(--ps-answer-reserved-height, 18rem);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    animation: none;
+  }
+
+  p {
+    margin: 0 0 var(--_space);
+  }
+
+  .ps-search__answer-heading {
+    font-family: var(--ps-answer-heading-font, inherit);
+    font-weight: 700;
+  }
+
+  // Markdown of the answer
+  .ps-search__answer-text {
+    > :last-child {
+      margin-bottom: var(--_space);
+    }
+
+    ul,
+    ol {
+      margin: 0 0 var(--_space);
+      padding-left: 1.5em;
+    }
+
+    li {
+      margin: 0 0 4px;
+    }
+
+    li > p {
+      margin: 0;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+      margin: 0 0 8px;
+      font-size: 1em;
+      font-weight: 700;
+    }
+
+    blockquote {
+      margin: 0 0 var(--_space);
+      padding-left: 10px;
+      border-left: 3px solid var(--_border);
+    }
+
+    code {
+      padding: 0 3px;
+      background: var(--_code-bg);
+      font-family: var(--ps-answer-code-font, monospace);
+      font-size: .9em;
+    }
+
+    pre {
+      overflow-x: auto;
+      padding: 8px;
+      background: var(--_code-bg);
+
+      code {
+        padding: 0;
+      }
+    }
+
+    table {
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+      margin: 0 0 var(--_space);
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: 4px 8px;
+      border: 1px solid var(--_border);
+      text-align: left;
+    }
+  }
+
+  // same animation as the search button (its loading icon, see prosearch-search.js)
+  .ps-search__answer-loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--_muted);
+    font-style: italic;
+
+    &::before {
+      content: '';
+      flex: 0 0 auto;
+      width: 1.25em;
+      height: 1.25em;
+      background: var(--ps-answer-loading-icon, none) center / contain no-repeat;
+    }
+  }
+
+  .ps-search__answer-cite {
+    margin-left: 2px;
+    font-size: .85em;
+    text-decoration: none;
+    vertical-align: baseline;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+
+  a:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 2px;
+  }
+
+  .ps-search__answer-sources {
+    margin-top: var(--_space);
+
+    p {
+      margin-bottom: 5px;
+      font-weight: 700;
+    }
+
+    ol {
+      margin: 0 0 var(--_space);
+      padding-left: 1.5em;
+    }
+  }
+
+  .ps-search__answer-feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 var(--_space);
+  }
+
+  .ps-search__answer-feedback [role="group"] {
+    display: inline-flex;
+    gap: 8px;
+  }
+
+  // .elasticsearch-container button sets a fixed size for the search button
+  .ps-search__answer-rate,
+  .ps-search__answer-rate:hover,
+  .ps-search__answer-rate:focus {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: auto;
+    height: auto;
+    border: 1px solid var(--_button-border);
+    background: var(--_button-bg);
+  }
+
+  .ps-search__answer-rate {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 4px;
+    font-size: 1.1em;
+    line-height: 1;
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      border-color: var(--_accent);
+      background: var(--_pressed-bg);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--_accent);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      cursor: progress;
+    }
+  }
+
+  .ps-search__answer-feedback-thanks {
+    font-size: .85em;
+    color: var(--_muted);
+  }
+
+  .ps-search__answer-notice {
+    margin: 0;
+    font-size: .85em;
+    color: var(--_muted);
+  }
+
+  @media (max-width: 599px) {
+    padding: 12px 14px;
+  }
+}
+
+@keyframes ps-answer-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
   }
 }

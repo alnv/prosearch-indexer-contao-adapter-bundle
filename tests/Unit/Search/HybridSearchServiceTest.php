@@ -56,6 +56,24 @@ final class HybridSearchServiceTest extends TestCase
         $this->assertSame(['weight' => 0.6, 'k' => 50, 'min_score' => 0.2], $this->searchRequest()['params']['hybrid']);
     }
 
+    public function testModuleValuesWinOverTheCredentials(): void
+    {
+        $this->service(['hybridVectorWeight' => '0.6', 'hybridMinScore' => '0.2'])->search(['query' => 'x'], ['semantic' => true, 'vectorWeight' => '0.5', 'minScore' => ''], self::INDEX);
+
+        // empty module value: the former value of the credentials stays the fallback
+        $this->assertSame(['weight' => 0.5, 'k' => 50, 'min_score' => 0.2], $this->searchRequest()['params']['hybrid']);
+    }
+
+    public function testModuleWithoutSemanticSearchSearchesBm25Only(): void
+    {
+        $service = $this->service();
+        $service->search(['query' => 'x'], ['semantic' => false], self::INDEX);
+
+        $this->assertArrayNotHasKey('vector', $this->searchRequest()['params']);
+        $this->assertSame(SearchService::SEARCH_BM25, $service->getSearchMode());
+        $this->assertSame([], $this->bluebotRequests);
+    }
+
     public function testRepeatedQueriesUseTheCache(): void
     {
         $cache = new ArrayAdapter();

@@ -125,6 +125,46 @@ Legacy-Modus weiter: Vue, vue-resource und autoComplete.js werden geladen, und `
 `'unsafe-eval'`, das der Adapter bei aktiver CSP automatisch ergänzt, und Inline-Skripte brauchen eine Nonce
 (`<?= $this->nonce('script-src') ?>`).
 
+**Suchbutton (Legende „Suchbutton“):** Mit `psSearchToggle` zeigt das Modul zunächst nur einen Suchbutton (Lupe); ein
+Klick öffnet die Suchleiste. Das geht in beiden Modultypen.
+
+| Feld | Bedeutung |
+|---|---|
+| Darstellung (`psToggleStyle`) | `inline`: die Leiste klappt an Ort und Stelle auf. `overlay`: Dialog über der Seite (`role="dialog"`, `aria-modal`), Fokus bleibt im Layer, die Seite scrollt nicht. |
+| Beschriftung (`psToggleLabel`) | Sichtbarer Text am Button; leer = nur Lupe, der Text „Suche öffnen“ ist dann nur für Screenreader. |
+| Bei Klick außerhalb schließen (`psToggleCloseOutside`) | Nur inline: ein Klick außerhalb bzw. auf den abgedunkelten Hintergrund schließt Leiste und Ergebnisse; der Suchbegriff bleibt im Feld. (Overlay: Klick auf den Hintergrund schließt immer.) |
+
+Escape schließt erst die Vorschläge, dann die Ergebnisse, dann die Leiste; der Fokus geht zurück auf den Suchbutton.
+Nach einer abgeschickten Suche (Ergebnisseite) ist die Leiste offen. Ohne JavaScript bleiben die Buttons versteckt und
+die Leiste ist wie bisher immer sichtbar. Damit die geschlossene Leiste beim Laden nicht kurz aufblitzt, setzt ein winziges
+synchrones Skript im `<head>` (`prosearch-js.js`, nur bei aktivem Suchbutton) die Klasse `ps-js` am `<html>`; das CSS
+hält die Leiste damit von Anfang an geschlossen. Ist die Option aus, ist das Markup Byte für Byte das alte.
+
+Eigene Modul-Templates übernehmen den Suchbutton, wenn sie das Markup der Default-Templates übernehmen:
+`button[data-ps-toggle]` (mit `aria-controls` auf die Leiste), Leiste `[data-ps-bar]` um Formular und Ergebnisse,
+optional `button[data-ps-bar-close]`. Templates ohne diese Attribute verhalten sich wie bisher. Das CSS steht in
+`default.scss` (`.ps-search--toggle`, `.ps-search--toggle-inline`, `.ps-search--toggle-overlay`); wer mit
+`psPreventCssLoading` eigenes CSS lädt, braucht für das Overlay mindestens `position: fixed` für `.ps-search__bar` und
+`[hidden] { display: none }`. Anpassbar über `--ps-toggle-size`, `--ps-overlay-backdrop`, `--ps-overlay-width`.
+
+**Anzeige der Ergebnisse (Legende „Anzeige der Ergebnisse“):** gilt für die Ergebnisse auf dem Server und per AJAX.
+Die Auswahl der Kategorien (`psSearchCategories`) steht ebenfalls in dieser Legende.
+
+| Feld | Default | Bedeutung |
+|---|---|---|
+| Bild anzeigen (`psShowImage`) | an | Bild bzw. Datei-Icon. Bildgröße (`psImageSize`): leer = Originalbild wie bisher, sonst `{{image::…}}` mit Breite/Höhe/Modus bzw. `{{picture::…}}` mit einer vordefinierten Größe. |
+| Text (`psResultText`) | bestehende Module: beides, neue Module: Textauszug | Textauszug mit Suchtreffern, Beschreibung, beides oder keinen Text. |
+| Länge des Textauszugs (`psSummaryLength`) | 250 | Zeichen, maximal 2000. |
+| Dateityp anzeigen (`psShowDocType`) | aus | Badge „PDF“, „DOCX“ … bei Dokumenten (aus der Dateiendung), Seiten haben keins. |
+| Ausblenden (`psHideElements`) | nichts | URL, Trefferanzahl (die Screenreader-Ansage bleibt), „Meinten Sie“, Kategorie-Filter, Gruppen-Überschriften (eine durchgehende Liste, Treffer in mehreren Kategorien nur einmal). „Mehr laden“ ist nicht abschaltbar: Es erscheint immer, wenn es weitere Seiten gibt. |
+
+Abgeschaltete Bilder und Texte werden in den Template-Daten geleert. Eigene `elasticsearch_result`-Templates, die
+`if ($this->description)` prüfen, folgen den Optionen also ohne Änderung. Für URL-Zeile, Badge und Bildgröße stehen
+`$this->display['url']`, `$this->display['docTypeLabel']` und `$this->display['imageTag']` bereit; eigene
+`ps_search_panel`-Templates fragen für die sichtbare Trefferanzahl `$this->showStatus` ab. `usedUrl` bleibt immer gesetzt.
+Nach dem Update `contao:migrate` ausführen (neue Spalten in `tl_module`). Solange die Spalten fehlen, gilt das bisherige
+Verhalten.
+
 ### Suchindex aufbauen
 
 Jetzt kannst du den Suchindex aufbauen. Gehe dazu in die Systemwartung und klicke auf "Den Suchindex aktualisieren". Wenn die Seiten einmal indexiert sind, kannst du die Suche im Frontend aufrufen und testen.
@@ -446,10 +486,13 @@ bluebot erhöhen lassen. Bei Überschreitung fällt die einzelne Suche auf BM25 
 
 ### ProSearch Wallet und Embedding-Status
 
-Unter **Zugangsdaten → ProSearch Wallet** stehen Kontostand und Verfall, Aufladen, Rechnungen, Buchungen,
+Unter **Zugangsdaten → ProSearch Wallet** stehen Kontostand, Guthaben-Posten, Aufladen, Rechnungen, Buchungen,
 Benachrichtigungen und Registrierung. Die Buchungen zeigen den Dienst, soweit Bluebot ihn liefert oder er für eine
 Verbrauchsbuchung aus dem Bluebot-Modellkatalog eindeutig bestimmbar ist. Eine Aufladung ist keinem Dienst zugeordnet.
-Die Paketempfehlung berücksichtigt weiterhin den geschätzten Embedding-Bedarf, den Preis und vorhandenes Guthaben.
+Die Paketempfehlung berücksichtigt den geschätzten Embedding-Bedarf, den Preis und vorhandenes Guthaben sowie die
+KI-Antworten: Antworten pro Monat × (1 − Cache-Quote) × Kosten pro Antwort zum Preis des Chat-Modells. Gemessen aus
+`tl_search_answer_log` (letzte 30 Tage, ab 20 Antworten bzw. 10 abgerechneten), sonst geschätzt, sobald ein Modul
+„KI-Antwort anzeigen“ nutzt (eine Antwort pro Suche, Kontextbudget + 500 Prompt- und 600 Antwort-Tokens).
 Das Modul **Embeddings** zeigt nur den Status, Verbrauch (Indexierung/Suche), lokale Kennzahlen und die Möglichkeit,
 ausstehende Embeddings nachzuholen. Die Einstellungen bleiben in den Zugangsdaten.
 
@@ -467,7 +510,7 @@ Bluebot-Aufrufe bleiben serverseitig; schreibende Backend-Aufrufe prüfen den CS
   `/contao/prosearch/embeddings/*` bleiben als Kompatibilitätswege mit ihren bisherigen Berechtigungen bestehen.
 - Keine Schema-Migration für den Wallet-Umbau: `tl_ps_embedding` bleibt Vektorcache. Verschlüsselte Zugangsdaten
   und gespeicherte Rechte in `tl_search_credentials`, `tl_user` und `tl_user_group` behalten ihre Feldnamen und Werte.
-  Nach dem Deploy den Contao-Produktionscache neu aufbauen. Dieser Umbau führt keine Chat-Funktion ein.
+  Nach dem Deploy den Contao-Produktionscache neu aufbauen.
 
 ### Konfiguration
 
@@ -503,8 +546,7 @@ mit BM25 (wird in Backend und `prosearch:index:status` angezeigt).
 Preis 0,15 € netto pro 1 Mio. Tokens. Theater-Website mit 34 Dokumenten / 173 Chunks: Ersteinbettung 102 357
 abgerechnete Tokens = **0,015 €** (gemessenes Verhältnis zum eingebauten Tokenizer: 1,09). Eine Suchanfrage kostet
 rund 24 Tokens (mit Instruktion) = 0,0000036 €; 1 Mio. Suchen ohne Cache-Treffer ≈ 3,60 €. Das kleinste Paket
-(10 €, 12 Monate gültig) reicht für eine solche Seite um ein Vielfaches – nicht verbrauchtes Guthaben verfällt nach
-12 Monaten.
+(10 €) reicht für eine solche Seite um ein Vielfaches – das Guthaben verfällt nicht.
 
 ### Datenschutz
 
@@ -531,6 +573,62 @@ k-NN/Neural Search. In den Zugangsdaten `bluebotUrl = http://127.0.0.1:8010`. Te
 bestätigen, Indexierung (`prosearch:index:sync`, Vektoren im Mapping/Dokument), hybride Suche („Karten für Kinder“
 findet Familienstücke ohne gemeinsames Stichwort), Fallback bei leerem Guthaben (Suchmodus „Fallback“, Dokumente
 `pending`), Kauf eines Pakets (Checkout, Statusabfrage, automatisches Nachholen).
+
+## KI-Antwort in der Suche (bluebot AI Cloud)
+
+Über den Suchergebnissen kann eine kurze KI-Antwort mit Quellenangaben erscheinen. Grundlage sind die Textabschnitte
+(Chunks) der hybriden Suche; die Ergebnisliste bleibt unverändert und wird nie durch die Antwort verzögert.
+
+**Einrichtung:** In den Zugangsdaten stehen nur bluebot-URL, Dimensionen und die API-Keys (Indexierung, Suche,
+KI-Antwort). Pro Frontend-Modul (Bereich „Semantische Suche und KI-Antwort“):
+
+- **Semantische Suche verwenden** (Standard an): hybride Suche mit Gewichtung der Vektorsuche und optionalem
+  Mindestscore; leer = Standard bzw. der frühere Wert der Zugangsdaten. Aus = nur Volltext.
+- **KI-Antwort anzeigen**: Antwort über den Ergebnissen, mit Quellen und Daumen hoch/runter.
+
+Fehlt der Chat-Key (Scope `inference:text`), erzeugt ihn das Speichern des Moduls bzw. der Zugangsdaten
+automatisch mit dem Indexierungs-Key (Scope `keys:manage`). Die Kosten gehen vom selben ProSearch Wallet ab.
+
+**Ablauf:** Die Suchantwort enthält `results.answer = true`, wenn eine Antwort möglich ist. Das Frontend ruft dann
+`POST /prosearch/search/answer` mit denselben Parametern wie die Suche auf (`query`, `module`, `root`,
+`categories`, Request-Token). Der Server sucht erneut (der Abfragevektor kommt aus dem Cache), nimmt nur sichtbare
+Treffer (geschützte Seiten nur für berechtigte Mitglieder), den besten Chunk der Top-Treffer plus Nachbar-Chunks aus
+`tl_indices_chunks` im Token-Budget und fragt `gpt-oss-120b` an. Mit `Accept: text/event-stream` kommen die
+Server-Sent-Events `sources`, `delta` (Textstück), `done` (`citations`) bzw. `none` (`reason`: `disabled`, `query`,
+`no_sources`, `no_answer`, `credit`, `rate_limit`, `auth`, `unavailable`); sonst JSON
+`{answer, reason, sources, citations, cached, feedback}`. Fehler von bluebot (leeres Guthaben, Rate-Limit, Timeout)
+lassen nur die Antwort weg.
+
+**Statistik und Bewertung:** Jede angefragte Antwort landet in `tl_search_answer_log` (Suchbegriff wie in der
+Suchstatistik, Status, Cache, Tokens, Dauer). `done` liefert ein signiertes `feedback`-Token; Daumen hoch/runter
+sendet `POST /prosearch/search/answer/feedback` (`feedback`, `rating` = 1, -1 oder 0 zum Zurücknehmen, 24 h
+änderbar). Die Suchanalyse zeigt im Bereich „KI-Antworten“ Anzahl, Antwortquote, Anteil hilfreicher Antworten,
+Kosten (Preise von bluebot) sowie die Begriffe mit 👎 und 👍. Die Aufbewahrung folgt `stats.log_retention_days`.
+
+**Schutz:** Seiteninhalte gehen als abgegrenzte Daten (nie als Anweisung) an das Modell, die Suchanfrage ist auf
+`max_query_length` Zeichen begrenzt, pro Besucher (IP nur als Hash) gilt `rate_limit` Antworten pro Minute.
+Antworten werden pro Anfrage, Sprache und Quelltext gecacht (`cache_ttl`), geänderte Seiten erzeugen eine neue Antwort.
+
+```yaml
+alnv_pro_search_indexer_contao_adapter:
+    chat:
+        model: gpt-oss-120b
+        max_tokens: 1500          # inkl. Reasoning-Tokens
+        reasoning_effort: low     # '', low, medium, high
+        temperature: 0.2
+        sources: 5                # Treffer als Quellen
+        context_tokens: 3000      # Budget aller Quellen
+        neighbours: 1             # Nachbar-Chunks je Treffer
+        min_chunk_score: 0.0
+        timeout: 25.0
+        cache_ttl: 86400
+        max_query_length: 200
+        rate_limit: 10            # Antworten pro Besucher und Minute, 0 = unbegrenzt
+        instructions: ''          # Zusatz zum System-Prompt (Ton, Hinweis auf Kontaktformular …)
+```
+
+**Datenschutz/Transparenz:** Suchanfrage und Textabschnitte gehen an bluebot und OVHcloud (EU) – in der
+Datenschutzerklärung ergänzen. Die Antwort im Frontend als KI-generiert kennzeichnen (AI Act, Art. 50).
 
 ## Architektur ab Version 4: ProSearch-Proxy
 

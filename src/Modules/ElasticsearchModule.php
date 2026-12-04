@@ -71,7 +71,7 @@ class ElasticsearchModule extends Module
         $this->Template->panel = $panel['html'] ?? '';
         $this->Template->panelOpen = null !== $panel;
 
-        $this->addFrontendData($this->Template, [
+        $this->addFrontendData($this->Template, $this->addToggleData($this->Template, $search['submitted']) + [
             'type' => 'panel',
             'group' => true,
             'live' => $showResults,

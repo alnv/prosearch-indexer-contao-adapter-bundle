@@ -13,8 +13,9 @@ use Psr\Log\LoggerInterface;
  * from the back end "Zugangsdaten" (tl_search_credentials) over the bundle configuration, plus the legal URLs
  * shown at the registration.
  *
- * Two keys of the same account: the indexing key (indexing, billing, key management) and a separate search
- * key, so that a running indexing never uses up the rate limit of the front end search.
+ * Keys of the same account: the indexing key (indexing, billing, key management), a separate search key, so
+ * that a running indexing never uses up the rate limit of the front end search, and an optional chat key
+ * (scope inference:text) for the AI answers of the search.
  */
 class BluebotSettings
 {
@@ -69,6 +70,19 @@ class BluebotSettings
         return $this->decrypt('bluebotSearchApiKey');
     }
 
+    /**
+     * Key for the AI answers of the front end search (scope inference:text).
+     */
+    public function getChatKey(): string
+    {
+        return $this->decrypt('bluebotChatApiKey');
+    }
+
+    public function hasChatKey(): bool
+    {
+        return '' !== $this->getChatKey();
+    }
+
     public function hasIndexingKey(): bool
     {
         return '' !== $this->getIndexingKey();
@@ -89,7 +103,7 @@ class BluebotSettings
      */
     public function hasUnreadableKey(): bool
     {
-        foreach (['bluebotApiKey', 'bluebotSearchApiKey'] as $field) {
+        foreach (['bluebotApiKey', 'bluebotSearchApiKey', 'bluebotChatApiKey'] as $field) {
             $stored = (string)($this->credentials()[$field] ?? '');
 
             if ('' !== $stored && null === $this->secretBox->decrypt($stored)) {
@@ -110,6 +124,11 @@ class BluebotSettings
         return (string)($this->credentials()['bluebotSearchApiKeyId'] ?? '');
     }
 
+    public function getChatKeyId(): string
+    {
+        return (string)($this->credentials()['bluebotChatApiKeyId'] ?? '');
+    }
+
     public function indexingConnection(): BluebotConnection
     {
         return new BluebotConnection($this->getApiUrl(), $this->getIndexingKey());
@@ -118,6 +137,11 @@ class BluebotSettings
     public function searchConnection(): BluebotConnection
     {
         return new BluebotConnection($this->getApiUrl(), $this->getSearchKey());
+    }
+
+    public function chatConnection(): BluebotConnection
+    {
+        return new BluebotConnection($this->getApiUrl(), $this->getChatKey());
     }
 
     /**

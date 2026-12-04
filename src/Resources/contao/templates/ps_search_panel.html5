@@ -1,6 +1,6 @@
-<?php if ($this->hasKeywords && !$this->error && ($this->count || $this->loaded || !empty($this->didYouMean))): ?>
+<?php if ($this->hasKeywords && !$this->error && ((($this->showStatus ?? true) && ($this->count || $this->loaded)) || !empty($this->didYouMean))): ?>
   <div class="suggest-results">
-    <?php if ($this->count || $this->loaded): ?>
+    <?php if (($this->showStatus ?? true) && ($this->count || $this->loaded)): ?>
       <p class="suggest-results-for" data-ps-summary><?= $this->status ?></p>
     <?php endif; ?>
     <?php if (!empty($this->didYouMean)): ?>

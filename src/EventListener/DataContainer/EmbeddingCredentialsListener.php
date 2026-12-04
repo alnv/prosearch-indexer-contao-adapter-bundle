@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotAccount;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotClient;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotConnection;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotSettings;
@@ -24,6 +25,7 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Security\SecretBox;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\WalletService;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\DataContainer;
+use Contao\Environment;
 use Contao\Message;
 use Contao\StringUtil;
 use Contao\System;
@@ -57,6 +59,7 @@ class EmbeddingCredentialsListener
         private readonly LicenseProvider      $licenseProvider,
         private readonly Connection           $connection,
         private readonly RouterInterface      $router,
+        private readonly ?BluebotAccount      $account = null,
     )
     {
     }
@@ -104,36 +107,6 @@ class EmbeddingCredentialsListener
         }
 
         return $value;
-    }
-
-    public function saveWeight(mixed $value): string
-    {
-        $value = str_replace(',', '.', trim((string)$value));
-
-        if ('' === $value) {
-            return '0.7';
-        }
-
-        if (!is_numeric($value) || (float)$value < 0 || (float)$value > 1) {
-            throw new \RuntimeException($GLOBALS['TL_LANG']['tl_search_credentials']['weightInvalid'] ?? 'Enter a value between 0 and 1, e.g. 0.7.');
-        }
-
-        return (string)round((float)$value, 2);
-    }
-
-    public function saveMinScore(mixed $value): string
-    {
-        $value = str_replace(',', '.', trim((string)$value));
-
-        if ('' === $value) {
-            return '';
-        }
-
-        if (!is_numeric($value) || (float)$value < 0 || (float)$value >= 1) {
-            throw new \RuntimeException($GLOBALS['TL_LANG']['tl_search_credentials']['minScoreInvalid'] ?? 'Enter a value between 0 and 1 (e.g. 0.2) or leave the field empty.');
-        }
-
-        return (string)round((float)$value, 3);
     }
 
     /**
@@ -215,7 +188,42 @@ class EmbeddingCredentialsListener
         }
 
         $this->checkScopes($indexingKey, $searchKey);
+        $this->checkChatKey();
         $this->checkEngineAndIndices();
+    }
+
+    /**
+     * A front end module shows AI answers but the chat key is missing: create it with the indexing key
+     * (scope keys:manage).
+     */
+    private function checkChatKey(): void
+    {
+        if ($this->bluebot->hasChatKey()) {
+            return;
+        }
+
+        try {
+            $modules = (int)$this->connection->fetchOne("SELECT COUNT(*) FROM tl_module WHERE type IN ('prosearch', 'prosearch_type_ahead') AND psSemanticSearch='1' AND psAiAnswer='1'");
+        } catch (\Throwable) {
+            return; // columns not created yet
+        }
+
+        if (0 === $modules) {
+            return;
+        }
+
+        if (null === $this->account) {
+            Message::addError('KI-Antwort: Es ist kein bluebot-API-Key mit der Berechtigung inference:text hinterlegt.');
+
+            return;
+        }
+
+        try {
+            $this->account->createChatKey((string)Environment::get('host'));
+            Message::addConfirmation('KI-Antwort: Der API-Key für die KI-Antworten (Scope inference:text) wurde erzeugt und verschlüsselt gespeichert.');
+        } catch (BluebotException|\RuntimeException $e) {
+            Message::addError('KI-Antwort: Der API-Key konnte nicht erzeugt werden (Berechtigung keys:manage des Indexierungs-Keys nötig) – bitte einen Key mit Scope inference:text eintragen. ' . $e->getMessage());
+        }
     }
 
     /**
@@ -314,6 +322,14 @@ class EmbeddingCredentialsListener
                 if (!\in_array('billing:write', $scopes, true)) {
                     Message::addInfo('Der bluebot-Key für die Indexierung hat keine Berechtigung billing:write: Guthaben kann im Modul „Embeddings“ nicht gekauft werden.');
                 }
+            } elseif ('' !== ($chatKey = $this->bluebot->getChatKey()) && str_starts_with($chatKey, $prefix)) {
+                $ids['bluebotChatApiKeyId'] = (string)$key['id'];
+
+                if (!\in_array('inference:text', $scopes, true)) {
+                    Message::addError('Dem bluebot-Key für die KI-Antwort fehlt die Berechtigung inference:text.');
+                } elseif ([] !== array_diff($scopes, ['inference:text'])) {
+                    Message::addInfo('Der bluebot-Key für die KI-Antwort hat mehr Berechtigungen als nötig (' . implode(', ', $scopes) . '). Empfohlen: nur inference:text.');
+                }
             } elseif ('' !== $searchKey && str_starts_with($searchKey, $prefix)) {
                 $ids['bluebotSearchApiKeyId'] = (string)$key['id'];
 
@@ -390,7 +406,7 @@ class EmbeddingCredentialsListener
 
     private function resetKeyIds(): void
     {
-        $this->updateCredentials(['bluebotApiKeyId' => '', 'bluebotSearchApiKeyId' => '']);
+        $this->updateCredentials(['bluebotApiKeyId' => '', 'bluebotSearchApiKeyId' => '', 'bluebotChatApiKeyId' => '']);
     }
 
     private function updateCredentials(array $data): void

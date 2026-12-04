@@ -95,7 +95,8 @@ class Result
         }
 
         $strSummary = (!empty($arrHighlights) ? implode(' ', $arrHighlights) : $objDocument->description);
-        $strSummary = StringUtil::substrHtml($strSummary, 250, '…');
+        // length of the excerpt per module (DisplayOptions, default 250 characters)
+        $strSummary = StringUtil::substrHtml($strSummary, max(1, (int)($this->arrHit['source']['summaryLength'] ?? 250)), '…');
 
         $blnOpenDocumentsInBrowser = $this->arrHit['source']['elasticOptions']['openDocumentsInBrowser'] ?? false;
 

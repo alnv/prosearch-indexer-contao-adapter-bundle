@@ -75,6 +75,37 @@ services:
       $hybridK: '%prosearch_adapter.embeddings.hybrid_k%'
       $cacheOrphanDays: '%prosearch_adapter.embeddings.cache_orphan_days%'
 
+  Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ChatSettings:
+    public: true
+    arguments:
+      $model: '%prosearch_adapter.chat.model%'
+      $maxTokens: '%prosearch_adapter.chat.max_tokens%'
+      $reasoningEffort: '%prosearch_adapter.chat.reasoning_effort%'
+      $temperature: '%prosearch_adapter.chat.temperature%'
+      $sources: '%prosearch_adapter.chat.sources%'
+      $contextTokens: '%prosearch_adapter.chat.context_tokens%'
+      $neighbours: '%prosearch_adapter.chat.neighbours%'
+      $minChunkScore: '%prosearch_adapter.chat.min_chunk_score%'
+      $timeout: '%prosearch_adapter.chat.timeout%'
+      $cacheTtl: '%prosearch_adapter.chat.cache_ttl%'
+      $maxQueryLength: '%prosearch_adapter.chat.max_query_length%'
+      $instructions: '%prosearch_adapter.chat.instructions%'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ContextBuilder: ~
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Chat\PromptBuilder: ~
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Chat\AnswerService:
+    public: true
+    arguments:
+      $cache: '@?cache.app'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Chat\AnswerRateLimiter:
+    arguments:
+      $limit: '%prosearch_adapter.chat.rate_limit%'
+      $cache: '@?cache.app'
+      $secret: '%kernel.secret%'
+
   Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotClient:
     public: true
     arguments:
@@ -127,6 +158,9 @@ services:
   Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\EmbeddingCredentialsListener:
     public: true
 
+  Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\ModuleAiListener:
+    public: true
+
   Alnv\ProSearchIndexerContaoAdapterBundle\Controller\Backend\EmbeddingsController:
     public: true
     arguments:
@@ -149,6 +183,17 @@ services:
   Alnv\ProSearchIndexerContaoAdapterBundle\Migration\MergeSearchStatsMigration:
     tags:
       - { name: contao.migration }
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Stats\AnswerLogRepository:
+    public: true
+    arguments:
+      $secret: '%kernel.secret%'
+      $retentionDays: '%prosearch_adapter.stats.log_retention_days%'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ChatPricing:
+    arguments:
+      $cache: '@?cache.app'
+      $logger: '@?logger'
 
   Alnv\ProSearchIndexerContaoAdapterBundle\Stats\SearchStatsLogger:
     public: true

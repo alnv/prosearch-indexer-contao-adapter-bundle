@@ -79,6 +79,22 @@
             newBadge: 'neu',
             zeroTerms: 'Häufige Suchen ohne Treffer',
             zeroHint: 'Kandidaten für Synonyme oder neue Inhalte',
+            aiHeading: 'KI-Antworten',
+            aiHint: 'Antworten über den Suchergebnissen und Bewertungen der Besucher',
+            aiAnswers: 'KI-Antworten',
+            aiAnswersSub: '{n} Anfragen · {c} aus dem Cache',
+            aiAnswerRate: 'Beantwortet',
+            aiAnswerRateSub: '{n} ohne passende Quelle · {e} Fehler',
+            aiSatisfaction: 'Hilfreich (👍)',
+            aiSatisfactionSub: '{u} 👍 · {d} 👎',
+            aiCost: 'Kosten (netto)',
+            aiCostSub: '{t} Tokens · Ø {c} pro Antwort',
+            aiCostUnknown: 'Preis nicht verfügbar',
+            aiDuration: 'Ø Antwortzeit {s} s',
+            aiDownTerms: 'Nicht hilfreiche Antworten (👎)',
+            aiDownHint: 'Inhalte zu diesen Begriffen prüfen oder ergänzen',
+            aiUpTerms: 'Hilfreiche Antworten (👍)',
+            aiNoRatings: 'Noch keine Bewertungen im Zeitraum.',
             table: 'Alle Suchanfragen',
             tableSearch: 'Suchbegriff filtern',
             perPage: 'Einträge pro Seite',
@@ -194,6 +210,22 @@
             newBadge: 'new',
             zeroTerms: 'Frequent searches without results',
             zeroHint: 'Candidates for synonyms or new content',
+            aiHeading: 'AI answers',
+            aiHint: 'Answers above the search results and ratings of the visitors',
+            aiAnswers: 'AI answers',
+            aiAnswersSub: '{n} requests · {c} from the cache',
+            aiAnswerRate: 'Answered',
+            aiAnswerRateSub: '{n} without matching source · {e} errors',
+            aiSatisfaction: 'Helpful (👍)',
+            aiSatisfactionSub: '{u} 👍 · {d} 👎',
+            aiCost: 'Costs (net)',
+            aiCostSub: '{t} tokens · avg. {c} per answer',
+            aiCostUnknown: 'price not available',
+            aiDuration: 'avg. response time {s} s',
+            aiDownTerms: 'Unhelpful answers (👎)',
+            aiDownHint: 'Check or add content for these terms',
+            aiUpTerms: 'Helpful answers (👍)',
+            aiNoRatings: 'No ratings in this period yet.',
             table: 'All searches',
             tableSearch: 'Filter search terms',
             perPage: 'Entries per page',
@@ -628,6 +660,21 @@
         grid.appendChild(this.listCard('zero', t.zeroTerms, t.zeroHint));
         this.root.appendChild(grid);
 
+        // AI answers (hidden until the first answer)
+        var ai = h('div', {class: 'ps-dash__kpis'});
+        ['aiAnswers', 'aiAnswerRate', 'aiSatisfaction', 'aiCost'].forEach(function (key) {
+            ai.appendChild(self.kpiCard(key, t[key]));
+        });
+        var aiGrid = h('div', {class: 'ps-dash__grid'});
+        aiGrid.appendChild(this.listCard('aiDown', t.aiDownTerms, t.aiDownHint));
+        aiGrid.appendChild(this.listCard('aiUp', t.aiUpTerms));
+        this.aiSection = h('section', {class: 'ps-dash__section', 'aria-labelledby': 'ps-h-ai', hidden: true}, [
+            h('h3', {id: 'ps-h-ai', class: 'ps-dash__section-title'}, [t.aiHeading + ' ', h('span', {class: 'ps-dash__muted', text: '· ' + t.aiHint})]),
+            ai,
+            aiGrid
+        ]);
+        this.root.appendChild(this.aiSection);
+
         this.root.appendChild(this.buildTable());
         this.root.appendChild(this.buildDialog());
         this.updatePresetButtons();
@@ -903,6 +950,46 @@
         }), null);
         this.renderTrends();
         this.renderZeroTerms(d.zeroTerms);
+        this.renderAnswers(d.answers);
+    };
+
+    Dashboard.prototype.renderAnswers = function (a) {
+        var t = this.t;
+        var self = this;
+        this.aiSection.hidden = !a;
+        if (!a) {
+            return;
+        }
+        var n = a.totals;
+        var money = function (value, digits) {
+            return new Intl.NumberFormat(self.config.language === 'de' ? 'de-DE' : 'en-GB', {style: 'currency', currency: a.currency || 'EUR', minimumFractionDigits: digits, maximumFractionDigits: digits}).format(value);
+        };
+        var percent = function (value) {
+            return value === null || value === undefined ? '–' : self.formatDecimal(value) + ' %';
+        };
+
+        this.setKpi('aiAnswers', this.formatNumber(n.answered), null, fmt(t.aiAnswersSub, {n: this.formatNumber(n.requests), c: this.formatNumber(n.cached)}), n.avg_duration ? fmt(t.aiDuration, {s: this.formatDecimal(n.avg_duration / 1000)}) : '');
+        this.setKpi('aiAnswerRate', percent(a.answerRate), null, fmt(t.aiAnswerRateSub, {n: this.formatNumber(n.no_answer), e: this.formatNumber(n.errors)}));
+        this.setKpi('aiSatisfaction', percent(a.satisfaction), null, fmt(t.aiSatisfactionSub, {u: this.formatNumber(n.up), d: this.formatNumber(n.down)}));
+        this.setKpi('aiCost', a.cost === null ? '–' : money(a.cost, 2), null, a.cost === null ? t.aiCostUnknown : fmt(t.aiCostSub, {
+            t: this.formatNumber(n.prompt_tokens + n.completion_tokens),
+            c: a.costPerAnswer === null ? '–' : money(a.costPerAnswer, 4)
+        }));
+
+        [['aiDown', a.downTerms, 'down'], ['aiUp', a.upTerms, 'up']].forEach(function (entry) {
+            var content = self.cards[entry[0]].content;
+            content.textContent = '';
+            if (!entry[1].length) {
+                content.appendChild(h('p', {class: 'ps-dash__muted', text: t.aiNoRatings}));
+                return;
+            }
+            content.appendChild(h('ol', {class: 'ps-dash__rank'}, entry[1].map(function (item) {
+                return h('li', {}, [
+                    self.termButton(item.keyword),
+                    h('span', {class: 'ps-dash__rank-meta', text: (entry[2] === 'down' ? '👎 ' : '👍 ') + self.formatNumber(item.ratings)})
+                ]);
+            })));
+        });
     };
 
     Dashboard.prototype.renderPeriod = function (d) {

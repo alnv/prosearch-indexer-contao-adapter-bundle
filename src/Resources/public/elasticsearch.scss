@@ -88,6 +88,7 @@
   }
 
   .categories-results {
+    box-sizing: border-box;
     width: calc(35% - 1px);
     padding-right: 2.5%;
     margin-right: 2.5%;
@@ -95,7 +96,30 @@
   }
 
   .search-results {
+    box-sizing: border-box;
     width: 62.5%;
+    min-width: 0;
+  }
+
+  // own row below the results (as a flex item without width it ended up next to the result list)
+  .ps-search__more {
+    flex: 0 0 100%;
+    text-align: center;
+  }
+
+  // small screens: categories above the results instead of two narrow columns
+  @media (max-width: 767px) {
+    .categories-results,
+    .search-results {
+      width: 100%;
+    }
+
+    .categories-results {
+      margin: 0 0 20px;
+      padding: 0 0 10px;
+      border-right: 0;
+      border-bottom: 1px solid #f1f1f1;
+    }
   }
 
   .close-results {

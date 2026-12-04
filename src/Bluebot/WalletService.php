@@ -76,7 +76,7 @@ class WalletService
                 return $ledger;
             }
 
-            $embeddingModels = null;
+            $modelServices = null;
 
             foreach ($ledger['data'] as $index => $entry) {
                 if (!\is_array($entry)) {
@@ -85,23 +85,28 @@ class WalletService
 
                 $service = $entry['service'] ?? null;
                 if (\is_string($service) && '' !== trim($service)) {
+                    if ('text' === $service) {
+                        $ledger['data'][$index]['service'] = 'chat';
+                    }
                     continue;
                 }
 
                 $metadata = \is_array($entry['metadata'] ?? null) ? $entry['metadata'] : [];
                 $metadataService = $metadata['service'] ?? null;
                 if (\is_string($metadataService) && '' !== trim($metadataService)) {
-                    $ledger['data'][$index]['service'] = $metadataService;
+                    // bluebot records the wallet type of the inference ("text" for chat completions)
+                    $ledger['data'][$index]['service'] = 'text' === $metadataService ? 'chat' : $metadataService;
                     continue;
                 }
 
-                // Older Bluebot versions recorded the charged model, not its service. Only use it
-                // for usage debits and only if Bluebot classifies that model as an embedding model.
+                // Older Bluebot versions recorded the charged model, not its service; archived months
+                // arrive as monthly totals ("usage_summary") with the model only. Only use it for usage
+                // debits and only if Bluebot publishes the type of that model.
                 $model = $metadata['model'] ?? null;
-                if ('usage' === ($entry['type'] ?? null) && \is_string($model) && '' !== $model) {
-                    $embeddingModels ??= $this->embeddingModels($connection);
-                    if (isset($embeddingModels[$model])) {
-                        $ledger['data'][$index]['service'] = 'embedding';
+                if (\in_array($entry['type'] ?? null, ['usage', 'usage_summary'], true) && \is_string($model) && '' !== $model) {
+                    $modelServices ??= $this->modelServices($connection);
+                    if (isset($modelServices[$model])) {
+                        $ledger['data'][$index]['service'] = $modelServices[$model];
                     }
                 }
             }
@@ -110,15 +115,15 @@ class WalletService
         });
     }
 
-    /** @return array<string, true> */
-    private function embeddingModels(BluebotConnection $connection): array
+    /** @return array<string, string> model id => "embedding" or "chat" */
+    private function modelServices(BluebotConnection $connection): array
     {
         try {
-            return $this->cached($connection, 'embedding_models', false, function () use ($connection): array {
+            return $this->cached($connection, 'model_services', false, function () use ($connection): array {
                 $models = [];
                 foreach ((array)($this->client->models($connection)['data'] ?? []) as $model) {
-                    if (\is_array($model) && 'embedding' === ($model['type'] ?? null) && \is_string($model['id'] ?? null)) {
-                        $models[$model['id']] = true;
+                    if (\is_array($model) && \in_array($model['type'] ?? null, ['embedding', 'chat'], true) && \is_string($model['id'] ?? null)) {
+                        $models[$model['id']] = $model['type'];
                     }
                 }
 

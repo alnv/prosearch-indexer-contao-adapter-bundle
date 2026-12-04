@@ -298,6 +298,41 @@ class IndicesRepository
     }
 
     /**
+     * Chunks around given positions (AI answers): for every document ID the chunks from position − $neighbours
+     * to position + $neighbours of active documents.
+     *
+     * @param array<int, int> $positions document ID => chunk position
+     *
+     * @return array<int, array<int, array{text: string, position: int, token_count: int}>> document ID => position => chunk
+     */
+    public function fetchChunkWindows(array $positions, int $neighbours = 0): array
+    {
+        if ([] === $positions) {
+            return [];
+        }
+
+        $where = [];
+        $params = [];
+
+        foreach ($positions as $id => $position) {
+            $where[] = '(c.pid=? AND c.sorting BETWEEN ? AND ?)';
+            array_push($params, (int)$id, max(0, (int)$position - $neighbours), (int)$position + $neighbours);
+        }
+
+        $rows = $this->connection->iterateAssociative(
+            'SELECT c.pid, c.sorting, c.text, c.token_count FROM ' . self::CHUNK_TABLE . ' c INNER JOIN ' . self::TABLE . " i ON i.id=c.pid AND i.state='active' WHERE " . implode(' OR ', $where) . ' ORDER BY c.pid, c.sorting',
+            $params,
+        );
+        $result = [];
+
+        foreach ($rows as $row) {
+            $result[(int)$row['pid']][(int)$row['sorting']] = ['text' => (string)$row['text'], 'position' => (int)$row['sorting'], 'token_count' => (int)$row['token_count']];
+        }
+
+        return $result;
+    }
+
+    /**
      * Embedding state of transferred documents: '' (no embeddings), "done" or "pending" (sent without
      * vectors, caught up by EmbeddingRecovery).
      *
