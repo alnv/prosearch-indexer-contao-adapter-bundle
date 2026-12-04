@@ -6,6 +6,12 @@
 .autoComplete_wrapper > input {
   border: 0;
   outline: none;
+
+  // keyboard focus must stay visible (WCAG 2.4.7)
+  &:focus-visible {
+    outline: 2px solid #005fcc;
+    outline-offset: 2px;
+  }
 }
 
 .autoComplete_wrapper > ul {

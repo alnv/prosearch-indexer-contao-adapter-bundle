@@ -27,6 +27,8 @@ trait SearchModuleTrait
 
     private ?bool $legacyTemplate = null;
 
+    private ?string $instanceSuffix = null;
+
     protected function getSearchRequest(): array
     {
         if (self::FORM_SUBMIT === Input::post('FORM_SUBMIT')) {
@@ -151,7 +153,7 @@ trait SearchModuleTrait
         $minLength = (int) ($this->minKeywordLength ?: 3);
 
         $template->formId = $this->getFormId();
-        $template->inputId = 'ctrl_keywords_'.$this->id;
+        $template->inputId = 'ctrl_keywords_'.$this->id.$this->getInstanceSuffix();
         $template->hintId = $this->getElementId().'_hint';
         $template->statusId = $this->getElementId().'_status';
         $template->panelId = $this->getElementId().'_panel';
@@ -360,12 +362,29 @@ trait SearchModuleTrait
 
     protected function getElementId(): string
     {
-        return 'id_search_'.$this->id;
+        return 'id_search_'.$this->id.$this->getInstanceSuffix();
     }
 
     protected function getFormId(): string
     {
-        return 'ps_search_form_'.$this->id;
+        return 'ps_search_form_'.$this->id.$this->getInstanceSuffix();
+    }
+
+    /**
+     * '' for the first rendering of a module on the page, "_2", "_3" … for further ones (e.g. the same search in the
+     * header and in the mobile menu): the HTML ids (form, field, panel, bar) stay unique, and the script finds the
+     * form of its own instance. The first instance keeps the ids of before.
+     */
+    private function getInstanceSuffix(): string
+    {
+        static $renderings = [];
+
+        if (null === $this->instanceSuffix) {
+            $count = $renderings[(int) $this->id] = ($renderings[(int) $this->id] ?? 0) + 1;
+            $this->instanceSuffix = $count > 1 ? '_'.$count : '';
+        }
+
+        return $this->instanceSuffix;
     }
 
     /**
@@ -373,13 +392,7 @@ trait SearchModuleTrait
      */
     protected function getGroupHeadingLevel(): int
     {
-        $headline = StringUtil::deserialize($this->headline, true);
-
-        if (!empty($headline['value']) && preg_match('/^h([1-6])$/', (string) ($headline['unit'] ?? ''), $match)) {
-            return min(6, (int) $match[1] + 1);
-        }
-
-        return 2;
+        return DisplayOptions::groupHeadingLevel($this->headline);
     }
 
     private function getAssetBase(): string

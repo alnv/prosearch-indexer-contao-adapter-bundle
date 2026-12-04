@@ -99,6 +99,7 @@ neuen CSS-Klasse `mod_prosearch` bzw. `mod_prosearch_type_ahead` vorerst auch no
 - Vorschläge folgen dem ARIA-1.2-Muster „Combobox mit Listbox“: Pfeiltasten, Enter, Escape. Tab wird nie abgefangen. Die Anzahl der Vorschläge wird angesagt.
 - Ergebnisse, „keine Treffer“, Fehler und „N weitere geladen“ werden über eine `role="status"`-Live-Region angesagt.
 - Kategorien sind Umschalter (`aria-pressed`). Der aktive Zustand ist nicht nur farblich erkennbar. Gruppen haben echte Überschriften, eine Ebene unter der Modulüberschrift (ohne Überschrift `h2`).
+- Die Treffer sind eine Liste (`ul`/`li`). Der Titel jedes Treffers ist eine Überschrift (`role="heading"` mit `aria-level`), eine Ebene unter den Gruppen; ohne Gruppen-Überschriften auf deren Ebene. Screenreader-Nutzer springen so von Treffer zu Treffer.
 - „Mehr laden“ setzt den Fokus auf den ersten neuen Treffer. Das Panel schließt mit Escape, mit dem Schließen-Button (beschriftet) oder sobald der Fokus das Modul verlässt; der Fokus geht dann ins Suchfeld zurück.
 - Sichtbarer Fokus (`:focus-visible`), Rahmen des Suchfelds mit 4,5:1 Kontrast, `prefers-reduced-motion` und `forced-colors` werden berücksichtigt.
 - Links, die in einem neuen Fenster öffnen, tragen einen Hinweis für Screenreader und `rel="noopener"`.
@@ -121,7 +122,8 @@ gab es bei Suche, Filter und Vorschlägen keinen einzigen Verstoß.
 `data-ps-*`-Attribute sind die Anknüpfungspunkte des Skripts. Die Ergebnisse rendert das Template `ps_search_panel`;
 es lässt sich ebenfalls überschreiben. Templates **ohne** `data-prosearch` (Vue-Templates aus ProSearch < 4) laufen im
 Legacy-Modus weiter: Vue, vue-resource und autoComplete.js werden geladen, und `$this->script` liefert das alte
-`j_elasticsearch*`. Diese Templates sind nicht barrierefrei und mit strikter CSP nicht vereinbar. Vue 2 braucht
+`j_elasticsearch*`. Diese Templates sind nicht barrierefrei und mit strikter CSP nicht vereinbar (nachgebessert sind nur:
+Tab wird nicht mehr abgefangen, Escape schließt nur die Liste, Fallback-`aria-label` für Felder ohne Label, sichtbarer Fokus). Vue 2 braucht
 `'unsafe-eval'`, das der Adapter bei aktiver CSP automatisch ergänzt, und Inline-Skripte brauchen eine Nonce
 (`<?= $this->nonce('script-src') ?>`).
 
@@ -139,6 +141,10 @@ Nach einer abgeschickten Suche (Ergebnisseite) ist die Leiste offen. Ohne JavaSc
 die Leiste ist wie bisher immer sichtbar. Damit die geschlossene Leiste beim Laden nicht kurz aufblitzt, setzt ein winziges
 synchrones Skript im `<head>` (`prosearch-js.js`, nur bei aktivem Suchbutton) die Klasse `ps-js` am `<html>`; das CSS
 hält die Leiste damit von Anfang an geschlossen. Ist die Option aus, ist das Markup Byte für Byte das alte.
+
+Dasselbe Modul darf mehrfach auf einer Seite stehen (z. B. im Header und im mobilen Menü): Ab der zweiten Ausgabe
+bekommen alle IDs ein Suffix (`id_search_36_2`, `ps_search_form_36_2` …), und jede Instanz merkt sich ihren Suchbegriff
+getrennt. Die erste Ausgabe behält ihre IDs.
 
 Eigene Modul-Templates übernehmen den Suchbutton, wenn sie das Markup der Default-Templates übernehmen:
 `button[data-ps-toggle]` (mit `aria-controls` auf die Leiste), Leiste `[data-ps-bar]` um Formular und Ergebnisse,
@@ -346,9 +352,11 @@ php vendor/bin/contao-console prosearch:index:purge --force     # kompletter Res
 
 **Kompletter Reset** (Backend: System → Systemwartung → Daten bereinigen → „ProSearch-Index zurücksetzen“, oder
 `prosearch:index:purge --force`): löscht die Suchindizes in OpenSearch/Elasticsearch, und zwar für alle Root-Seiten
-und für alle Root-IDs, zu denen Dokumente gespeichert sind. Außerdem leert er `tl_indices`, `tl_indices_chunks` und
-`tl_ps_categories`; die Übersetzungen der Kategorien gehen dabei verloren. **Erhalten bleiben** die Suchstatistik
-(`tl_search_stats_log`), Synonyme, Zugangsdaten und die Moduleinstellungen.
+und für alle Root-IDs, zu denen Dokumente gespeichert sind. Außerdem leert er `tl_indices` und `tl_indices_chunks`.
+**Erhalten bleiben** die Kategorien (`tl_ps_categories`) mit Bezeichnungen und Übersetzungen – sie sind bis zur
+nächsten Indexierung nur inaktiv und werden dann wieder aktiv –, die Suchstatistik (`tl_search_stats_log`), Synonyme,
+Zugangsdaten und die Moduleinstellungen. Nicht mehr verwendete Kategorien lassen sich unter ProSearch → Kategorien
+von Hand löschen.
 
 - Zuerst werden die Indizes gelöscht. Schlägt das bei einem Index mit lokalen Dokumenten fehl (Proxy nicht erreichbar,
   Lizenzfehler), wird **lokal nichts gelöscht**: Die Meldung nennt den Grund, und der Reset kann einfach wiederholt

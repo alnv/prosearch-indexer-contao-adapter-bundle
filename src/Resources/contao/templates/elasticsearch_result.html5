@@ -14,7 +14,7 @@ $blnNewWindow = $this->target && '_self' !== $this->target;
         </div>
     <?php endif; ?>
     <div class="text">
-        <p class="title"><strong><?= $this->title ?></strong><?php if (!empty($this->display['docTypeLabel'])): ?> <span class="doc-type"><?= $this->display['docTypeLabel'] ?></span><?php endif; ?><?php if ($blnNewWindow): ?> <span class="invisible"><?= $GLOBALS['TL_LANG']['MSC']['searchResultNewWindow'] ?? '(opens in a new window)' ?></span><?php endif; ?></p>
+        <p class="title" role="heading" aria-level="<?= (int) ($this->display['headingLevel'] ?? 2) ?>"><strong><?= $this->title ?></strong><?php if (!empty($this->display['docTypeLabel'])): ?> <span class="doc-type"><?= $this->display['docTypeLabel'] ?></span><?php endif; ?><?php if ($blnNewWindow): ?> <span class="invisible"><?= $GLOBALS['TL_LANG']['MSC']['searchResultNewWindow'] ?? '(opens in a new window)' ?></span><?php endif; ?></p>
         <?php if ($this->description): ?>
             <p class="description"><?= $this->description ?></p>
         <?php endif; ?>

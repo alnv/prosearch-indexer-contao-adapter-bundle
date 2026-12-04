@@ -33,6 +33,7 @@ final class DisplayOptions
         public readonly int $summaryLength = self::DEFAULT_SUMMARY_LENGTH,
         public readonly bool $docType = false,
         public readonly array $hidden = [],
+        public readonly int $groupHeadingLevel = 2,
     ) {
     }
 
@@ -57,7 +58,31 @@ final class DisplayOptions
             summaryLength: $length > 0 ? min($length, 2000) : self::DEFAULT_SUMMARY_LENGTH,
             docType: '1' === (string) ($module->psShowDocType ?? ''),
             hidden: array_values(array_intersect(self::HIDEABLE, StringUtil::deserialize($module->psHideElements ?? null, true))),
+            groupHeadingLevel: self::groupHeadingLevel($module->headline ?? null),
         );
+    }
+
+    /**
+     * Level of the category headings: one below the module headline, h2 without one (as SearchModuleTrait).
+     */
+    public static function groupHeadingLevel(mixed $headline): int
+    {
+        $headline = StringUtil::deserialize($headline, true);
+
+        if (!empty($headline['value']) && preg_match('/^h([1-6])$/', (string) ($headline['unit'] ?? ''), $match)) {
+            return min(6, (int) $match[1] + 1);
+        }
+
+        return 2;
+    }
+
+    /**
+     * Heading level of a hit title, so screen reader users can jump from hit to hit: one below the category
+     * headings, or the category level itself when the results are one list.
+     */
+    public function hitHeadingLevel(bool $grouped): int
+    {
+        return $grouped && $this->shows('groupHeadings') ? min(6, $this->groupHeadingLevel + 1) : $this->groupHeadingLevel;
     }
 
     public function shows(string $element): bool
@@ -74,7 +99,7 @@ final class DisplayOptions
      *
      * @return array<string, mixed>
      */
-    public function templateData(array $hit): array
+    public function templateData(array $hit, bool $grouped = false): array
     {
         if (!$this->image) {
             $hit['mainImage'] = [];
@@ -96,6 +121,7 @@ final class DisplayOptions
             'url' => $this->shows('url'),
             'docType' => $this->docType,
             'docTypeLabel' => $this->docTypeLabel((string) ($hit['doc_type'] ?? ''), (string) ($hit['url'] ?? $hit['usedUrl'] ?? '')),
+            'headingLevel' => $this->hitHeadingLevel($grouped),
         ];
 
         return $hit;

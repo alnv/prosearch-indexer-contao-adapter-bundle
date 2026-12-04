@@ -221,7 +221,7 @@ class SearchResultProvider
                 continue;
             }
 
-            $rendered = $this->addTemplate($resultTemplate, $parsed, $display);
+            $rendered = $this->addTemplate($resultTemplate, $parsed, $display, true);
             $types = array_values(array_unique(array_filter(array_map(static fn($type): string => \is_scalar($type) ? (string)$type : '', (array)($hit['_source']['types'] ?? [])), static fn(string $type): bool => '' !== $type)));
 
             foreach ($types ?: [''] as $type) {
@@ -300,10 +300,10 @@ class SearchResultProvider
      * Renders the hit template. The display options only change the template data (copy), the hit itself keeps
      * all fields for the psParseSearchResults hooks and the JSON response.
      */
-    private function addTemplate(string $template, array $hit, ?DisplayOptions $display = null): array
+    private function addTemplate(string $template, array $hit, ?DisplayOptions $display = null, bool $grouped = false): array
     {
         $objTemplate = new FrontendTemplate($template);
-        $objTemplate->setData(($display ?? new DisplayOptions())->templateData($hit));
+        $objTemplate->setData(($display ?? new DisplayOptions())->templateData($hit, $grouped));
 
         $hit['template'] = System::getContainer()->get('contao.insert_tag.parser')->replaceInline($objTemplate->parse());
 

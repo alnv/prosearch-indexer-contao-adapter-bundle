@@ -58,9 +58,16 @@ final class PurgeElasticsearchTest extends IndicesTestCase
         $this->assertGreaterThan(1, $report->chunks);
         $this->assertSame([], $report->warnings);
 
-        foreach (['tl_indices', 'tl_indices_chunks', 'tl_ps_categories'] as $table) {
+        foreach (['tl_indices', 'tl_indices_chunks'] as $table) {
             $this->assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM '.$table), $table);
         }
+
+        // categories (labels/translations maintained by hand) are kept, only inactive until the next indexing
+        $this->assertSame(
+            [['category' => 'news', 'exist' => ''], ['category' => 'pdf', 'exist' => '']],
+            $this->connection->fetchAllAssociative('SELECT category, exist FROM tl_ps_categories ORDER BY category')
+        );
+        $this->assertStringContainsString('2 categories kept', $report->summary());
 
         $this->assertSame(3, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_search_stats_log'));
         $this->assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_page WHERE type=\'root\''));

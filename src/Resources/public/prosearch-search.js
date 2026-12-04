@@ -89,7 +89,9 @@
         this.root = root;
         this.config = config;
         this.labels = config.labels || {};
-        this.form = document.getElementById(config.formId) || root.querySelector('form');
+        // the form of this instance (the same module can be on the page twice, e.g. header and mobile menu)
+        var form = config.formId ? document.getElementById(config.formId) : null;
+        this.form = form && (root.contains(form) || !root.querySelector('form')) ? form : root.querySelector('form');
         this.input = this.form ? this.form.querySelector('input[name="keywords"]') : null;
         this.status = root.querySelector('[data-ps-status]');
         this.panel = root.querySelector('[data-ps-panel]');
@@ -110,7 +112,8 @@
         this.suggestTimer = null;
         this.options = [];
         this.active = -1;
-        this.historyKey = 'prosearch_' + config.module;
+        // per instance: "prosearch_36", a second rendering of the module "prosearch_36_2"
+        this.historyKey = 'prosearch_' + (config.idPrefix ? String(config.idPrefix).replace(/^id_search_/, '') : config.module);
 
         if (!this.form || !this.input) {
             return;
@@ -249,6 +252,30 @@
         this.toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (overlay) {
             document.body.classList.toggle('ps-search-overlay-open', open);
+            this.unclipOverlay(open);
+        }
+    };
+
+    /*
+     * A fixed overlay is positioned relative to an ancestor with filter or backdrop-filter (e.g. a sticky header with
+     * a blurred background), so it would be cut to that ancestor. While the overlay is open these ancestors lose the
+     * effect (class ps-search-unclip). transform has the same effect but is left alone: removing it moves elements.
+     */
+    ProSearch.prototype.unclipOverlay = function (open) {
+        (this.unclipped || []).forEach(function (element) {
+            element.classList.remove('ps-search-unclip');
+        });
+        this.unclipped = [];
+        if (!open || !window.getComputedStyle) {
+            return;
+        }
+        for (var element = this.root.parentElement; element && element !== document.body; element = element.parentElement) {
+            var style = window.getComputedStyle(element);
+            var backdrop = style.backdropFilter || style.webkitBackdropFilter || 'none';
+            if ('none' !== style.filter || 'none' !== backdrop) {
+                element.classList.add('ps-search-unclip');
+                this.unclipped.push(element);
+            }
         }
     };
 
@@ -889,7 +916,7 @@
 
         if (markdown) {
             // while streaming: repair() closes unfinished Markdown, a half-typed citation ("[1", "[1, ") waits
-            var raw = state.done ? state.text : state.text.replace(/\[\d*(?:\s*,\s*\d*)*$/, '');
+            var raw = state.done ? state.text : state.text.replace(/[\[【［]\s*\d*(?:\s*[,，、]\s*\d*)*$/, '');
             var template = document.createElement('template');
             template.innerHTML = markdown.render(raw.trim(), {streaming: !state.done});
             linkCitations(template.content, byNumber);
@@ -1026,7 +1053,7 @@
         var nodes = [];
         var node;
         while ((node = walker.nextNode())) {
-            if (/\[\d/.test(node.nodeValue) && !(node.parentNode && node.parentNode.closest && node.parentNode.closest('a, code, pre'))) {
+            if (/[\[【［]\s*\d/.test(node.nodeValue) && !(node.parentNode && node.parentNode.closest && node.parentNode.closest('a, code, pre'))) {
                 nodes.push(node);
             }
         }
@@ -1041,9 +1068,10 @@
         });
     }
 
-    // text with [n] citations as links to the sources (text nodes only, never HTML of the model)
+    // text with [n] citations as links to the sources (text nodes only, never HTML of the model); some models write
+    // 【n】 or ［n］ instead, the whitespace before a citation is dropped
     function appendCited(element, text, byNumber, plain) {
-        var pattern = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+        var pattern = /\s*[\[【［]\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*[\]】］]/g;
         var last = 0;
         var match;
         var lines = function (value) {
@@ -1061,7 +1089,7 @@
 
         while ((match = pattern.exec(text))) {
             lines(text.slice(last, match.index));
-            match[1].split(/\s*,\s*/).forEach(function (number) {
+            match[1].split(/\s*[,，、]\s*/).forEach(function (number) {
                 var source = byNumber[parseInt(number, 10)];
                 if (!source) {
                     return;

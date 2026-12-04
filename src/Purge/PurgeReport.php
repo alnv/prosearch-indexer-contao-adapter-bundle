@@ -30,6 +30,9 @@ final class PurgeReport
 
     public int $documents = 0;
     public int $chunks = 0;
+    /**
+     * Categories kept (labels and translations stay), marked as unused until the next indexing.
+     */
     public int $categories = 0;
 
     /**
@@ -45,6 +48,6 @@ final class PurgeReport
             ? 'search engine not touched'
             : \sprintf('%d indices deleted (%s), %d not present', \count($this->deletedIndices), implode(', ', $this->deletedIndices) ?: '-', \count($this->missingIndices));
 
-        return \sprintf('%s; %d documents, %d chunks, %d categories deleted', $indices, $this->documents, $this->chunks, $this->categories);
+        return \sprintf('%s; %d documents, %d chunks deleted; %d categories kept (inactive until the next indexing)', $indices, $this->documents, $this->chunks, $this->categories);
     }
 }

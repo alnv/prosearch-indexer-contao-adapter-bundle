@@ -14,7 +14,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-#[AsCommand(name: 'prosearch:index:purge', description: 'Complete reset: deletes the search indices and all local index data (documents, chunks, categories). Statistics are kept.')]
+#[AsCommand(name: 'prosearch:index:purge', description: 'Complete reset: deletes the search indices and all local index data (documents, chunks). Categories with their labels and statistics are kept.')]
 class IndexPurgeCommand extends Command
 {
     public function __construct(
@@ -46,8 +46,8 @@ class IndexPurgeCommand extends Command
             ['Indices' => $localOnly ? 'not touched (--local-only)' : (implode(', ', $indices) ?: '-')],
             ['Documents (tl_indices)' => $counts['documents']],
             ['Chunks (tl_indices_chunks)' => $counts['chunks']],
-            ['Categories (tl_ps_categories)' => $counts['categories']],
-            ['Kept' => 'search statistics, synonyms, credentials'],
+            ['Categories (tl_ps_categories)' => $counts['categories'].' kept, set to inactive until the next indexing'],
+            ['Kept' => 'search statistics, synonyms, credentials, category labels/translations'],
         );
 
         if (!$input->getOption('force')) {

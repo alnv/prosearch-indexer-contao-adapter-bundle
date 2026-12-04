@@ -67,7 +67,7 @@ final class DisplayOptionsTest extends TestCase
         unset($data['display']);
 
         $this->assertSame($hit, $data);
-        $this->assertSame(['image' => true, 'imageTag' => '', 'text' => 'both', 'url' => true, 'docType' => false, 'docTypeLabel' => ''], $display);
+        $this->assertSame(['image' => true, 'imageTag' => '', 'text' => 'both', 'url' => true, 'docType' => false, 'docTypeLabel' => '', 'headingLevel' => 2], $display);
         $this->assertSame('PDF', (new DisplayOptions(docType: true))->templateData(['doc_type' => 'file', 'url' => '/files/plan.pdf'] + $hit)['display']['docTypeLabel']);
     }
 
@@ -120,6 +120,23 @@ final class DisplayOptionsTest extends TestCase
         $this->assertSame('', $options->docTypeLabel('file', '/download'));
         $this->assertSame('', $options->docTypeLabel('file', '/files/a.verylongext'));
         $this->assertSame('', (new DisplayOptions())->docTypeLabel('pdf'));
+    }
+
+    public function testHeadingLevels(): void
+    {
+        $this->assertSame(2, DisplayOptions::groupHeadingLevel(null));
+        $this->assertSame(2, DisplayOptions::groupHeadingLevel(serialize(['unit' => 'h1', 'value' => ''])));
+        $this->assertSame(3, DisplayOptions::groupHeadingLevel(serialize(['unit' => 'h2', 'value' => 'Suche'])));
+        $this->assertSame(6, DisplayOptions::groupHeadingLevel(serialize(['unit' => 'h6', 'value' => 'Suche'])));
+
+        $options = DisplayOptions::fromModule((object) ['headline' => serialize(['unit' => 'h1', 'value' => 'Suche'])]);
+        $this->assertSame(2, $options->groupHeadingLevel);
+        // hit titles one below the category headings, on the category level in one flat list
+        $this->assertSame(3, $options->hitHeadingLevel(true));
+        $this->assertSame(2, $options->hitHeadingLevel(false));
+        $this->assertSame(2, (new DisplayOptions(hidden: ['groupHeadings']))->hitHeadingLevel(true));
+        $this->assertSame(6, (new DisplayOptions(groupHeadingLevel: 6))->hitHeadingLevel(true));
+        $this->assertSame(3, (new DisplayOptions())->templateData($this->hit(), true)['display']['headingLevel']);
     }
 
     private function hit(): array

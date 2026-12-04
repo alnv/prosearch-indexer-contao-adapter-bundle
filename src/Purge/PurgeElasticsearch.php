@@ -152,13 +152,20 @@ class PurgeElasticsearch
             $report->remoteSkipped = true;
         }
 
-        // one transaction: either everything local is gone or nothing (DELETE instead of TRUNCATE,
-        // which would commit implicitly)
-        $counts = $this->connection->transactional(static fn(Connection $connection): array => [
-            'chunks' => (int)$connection->executeStatement('DELETE FROM ' . IndicesRepository::CHUNK_TABLE),
-            'documents' => (int)$connection->executeStatement('DELETE FROM ' . IndicesRepository::TABLE),
-            'categories' => (int)$connection->executeStatement('DELETE FROM ' . self::CATEGORY_TABLE),
-        ]);
+        // one transaction: either everything local is reset or nothing (DELETE instead of TRUNCATE,
+        // which would commit implicitly). Categories are kept with their labels/translations (maintained by hand) and
+        // only marked as unused; the next indexing activates them again (Categories::sync).
+        $counts = $this->connection->transactional(static function (Connection $connection): array {
+            $counts = [
+                'chunks' => (int)$connection->executeStatement('DELETE FROM ' . IndicesRepository::CHUNK_TABLE),
+                'documents' => (int)$connection->executeStatement('DELETE FROM ' . IndicesRepository::TABLE),
+                'categories' => (int)$connection->fetchOne('SELECT COUNT(*) FROM ' . self::CATEGORY_TABLE),
+            ];
+
+            $connection->executeStatement('UPDATE ' . self::CATEGORY_TABLE . " SET exist='', tstamp=? WHERE exist!=''", [time()]);
+
+            return $counts;
+        });
 
         $report->documents = $counts['documents'];
         $report->chunks = $counts['chunks'];
