@@ -50,13 +50,13 @@ class PromptBuilder
     }
 
     /**
-     * Numbers of the cited sources ([1], [2][3], [1, 2]; some models write 【1】 or ［1］) that exist.
+     * Numbers of the cited sources ([1], [2][3], [1, 2]; some models write 【1】, ［1］ or 【1†L4-L9】) that exist.
      *
      * @return list<int>
      */
     public static function citations(string $answer, int $sources): array
     {
-        preg_match_all('/[\[【［]\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*[\]】］]/u', $answer, $matches);
+        preg_match_all('/[\[【［]\s*(\d+(?:†[^\]】］,，、\n]*)?(?:\s*[,，、]\s*\d+(?:†[^\]】］,，、\n]*)?)*)\s*[\]】］]/u', $answer, $matches);
         $numbers = [];
 
         foreach ($matches[1] as $group) {

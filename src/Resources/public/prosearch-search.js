@@ -916,7 +916,7 @@
 
         if (markdown) {
             // while streaming: repair() closes unfinished Markdown, a half-typed citation ("[1", "[1, ") waits
-            var raw = state.done ? state.text : state.text.replace(/[\[【［]\s*\d*(?:\s*[,，、]\s*\d*)*$/, '');
+            var raw = state.done ? state.text : state.text.replace(/[\[【［]\s*\d*(?:†[^\]】］\n]*)?(?:\s*[,，、]\s*\d*(?:†[^\]】］\n]*)?)*$/, '');
             var template = document.createElement('template');
             template.innerHTML = markdown.render(raw.trim(), {streaming: !state.done});
             linkCitations(template.content, byNumber);
@@ -1069,9 +1069,9 @@
     }
 
     // text with [n] citations as links to the sources (text nodes only, never HTML of the model); some models write
-    // 【n】 or ［n］ instead, the whitespace before a citation is dropped
+    // 【n】, ［n］ or 【n†L1-L9】 (file search) instead, the whitespace before a citation is dropped
     function appendCited(element, text, byNumber, plain) {
-        var pattern = /\s*[\[【［]\s*(\d+(?:\s*[,，、]\s*\d+)*)\s*[\]】］]/g;
+        var pattern = /\s*[\[【［]\s*(\d+(?:†[^\]】］,，、\n]*)?(?:\s*[,，、]\s*\d+(?:†[^\]】］,，、\n]*)?)*)\s*[\]】］]/g;
         var last = 0;
         var match;
         var lines = function (value) {
