@@ -21,7 +21,6 @@ class DeleteIndices
 
     public function __invoke(): void
     {
-        // contao:cron on the command line does not boot the framework
         $this->framework->initialize();
         $this->synchronizer->run(20.0);
     }
