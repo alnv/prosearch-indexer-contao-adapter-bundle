@@ -27,6 +27,8 @@ Produktseite: https://www.sineos.de/contao/contao-search-pro
 
 ## Features
 
+![So funktioniert die ProSearch: Suche in OpenSearch, KI-Antwort aus den gefundenen Textabschnitten (RAG) und Abfrage passender Datenquellen (Function Calling) laufen parallel](docs/prosearch-funktionsweise.svg)
+
 **Suche**
 
 - Volltextsuche über OpenSearch oder Elasticsearch, fehlertolerant (Tippfehler, Wortteile, Umlaute)

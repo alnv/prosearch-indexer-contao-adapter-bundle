@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 820" width="1240" height="820" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="t">So funktioniert die ProSearch</title>
+  <desc id="d">Eine Suchanfrage startet parallel die Suche in OpenSearch, eine KI-Antwort aus den gefundenen Textabschnitten (RAG) und die Abfrage passender Datenquellen (Function Calling). Die Treffer erscheinen sofort, KI-Antwort und Datenquellen folgen.</desc>
+
+  <defs>
+    <marker id="a-grey" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a90a0"/></marker>
+    <marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2e7d4f"/></marker>
+    <marker id="a-pink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#d6006f"/></marker>
+    <marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2563c9"/></marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#000" flood-opacity=".10"/>
+    </filter>
+    <style>
+      .h { font-size: 15px; font-weight: 700; fill: #1f2430; }
+      .b { font-size: 13px; fill: #1f2430; }
+      .m { font-size: 12px; fill: #5b6270; }
+      .cap { font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+      .box { fill: #fff; stroke-width: 1.5; filter: url(#shadow); }
+    </style>
+  </defs>
+
+  <!-- background and title -->
+  <rect x="0" y="0" width="1240" height="820" rx="20" fill="#f7f7f9"/>
+  <text x="40" y="52" font-size="26" font-weight="800" fill="#1f2430">So funktioniert die ProSearch</text>
+  <text x="40" y="80" font-size="14" fill="#5b6270">Suche, KI-Antwort und Datenquellen laufen gleichzeitig – die Treffer warten nie auf die KI.</text>
+
+  <!-- indexing -->
+  <rect x="24" y="100" width="1192" height="110" rx="14" fill="#fff" stroke="#e4e4ea"/>
+  <text x="44" y="124" class="cap" fill="#5b6270">VORAB · INDEXIERUNG</text>
+
+  <rect x="44" y="134" width="175" height="60" rx="10" class="box" stroke="#c9ccd6"/>
+  <text x="58" y="159" class="h">Seiten &amp; Dokumente</text>
+  <text x="58" y="180" class="m">Contao-Seiten, PDF …</text>
+
+  <rect x="259" y="134" width="175" height="60" rx="10" class="box" stroke="#c9ccd6"/>
+  <text x="273" y="159" class="h">Textabschnitte</text>
+  <text x="273" y="180" class="m">zerlegt, aktuell gehalten</text>
+
+  <rect x="474" y="134" width="175" height="60" rx="10" class="box" stroke="#d6006f"/>
+  <text x="488" y="159" class="h" fill="#d6006f">KI-Cloud</text>
+  <text x="488" y="180" class="m">erschließt die Bedeutung</text>
+
+  <rect x="689" y="134" width="175" height="60" rx="10" class="box" stroke="#2e7d4f"/>
+  <text x="703" y="159" class="h" fill="#2e7d4f">OpenSearch-Index</text>
+  <text x="703" y="180" class="m">Volltext + Bedeutung</text>
+
+  <line x1="219" y1="164" x2="257" y2="164" stroke="#8a90a0" stroke-width="2" marker-end="url(#a-grey)"/>
+  <line x1="434" y1="164" x2="472" y2="164" stroke="#8a90a0" stroke-width="2" marker-end="url(#a-grey)"/>
+  <line x1="649" y1="164" x2="687" y2="164" stroke="#8a90a0" stroke-width="2" marker-end="url(#a-grey)"/>
+
+  <text x="900" y="158" class="b">Neue und geänderte Inhalte werden</text>
+  <text x="900" y="178" class="b">automatisch nachgeführt.</text>
+
+  <!-- index feeds the search -->
+  <line x1="776" y1="194" x2="776" y2="264" stroke="#2e7d4f" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a-green)"/>
+
+  <!-- visitor -->
+  <rect x="24" y="390" width="200" height="160" rx="14" class="box" stroke="#c9ccd6"/>
+  <circle cx="58" cy="428" r="16" fill="#eef0f4" stroke="#8a90a0" stroke-width="1.5"/>
+  <circle cx="58" cy="423" r="5.5" fill="#8a90a0"/>
+  <path d="M48 438 q10 -11 20 0" fill="#8a90a0"/>
+  <text x="84" y="433" class="h">Besucher:in</text>
+  <rect x="40" y="458" width="168" height="72" rx="12" fill="#f0f1f5"/>
+  <text x="54" y="488" class="b" font-style="italic">„Laufschuhe unter 120 €</text>
+  <text x="54" y="510" class="b" font-style="italic">in Größe 44?“</text>
+
+  <line x1="224" y1="470" x2="260" y2="470" stroke="#8a90a0" stroke-width="2" marker-end="url(#a-grey)"/>
+
+  <!-- website -->
+  <rect x="262" y="390" width="200" height="160" rx="14" class="box" stroke="#c9ccd6"/>
+  <text x="280" y="424" class="h">Website (Contao)</text>
+  <text x="280" y="446" class="m">Suchmodul</text>
+  <text x="280" y="478" class="b">startet drei Schritte</text>
+  <text x="280" y="498" class="b">gleichzeitig</text>
+  <text x="280" y="530" class="m">① ② ③</text>
+
+  <!-- spine to the three lanes -->
+  <line x1="462" y1="470" x2="482" y2="470" stroke="#8a90a0" stroke-width="2"/>
+  <line x1="482" y1="312" x2="482" y2="642" stroke="#8a90a0" stroke-width="2"/>
+  <line x1="482" y1="312" x2="558" y2="312" stroke="#2e7d4f" stroke-width="2" marker-end="url(#a-green)"/>
+  <line x1="482" y1="477" x2="528" y2="477" stroke="#d6006f" stroke-width="2" marker-end="url(#a-pink)"/>
+  <line x1="482" y1="642" x2="528" y2="642" stroke="#2563c9" stroke-width="2" marker-end="url(#a-blue)"/>
+
+  <!-- lane 1: search -->
+  <rect x="500" y="230" width="530" height="150" rx="14" fill="#f1f8f4" stroke="#cfe6d8"/>
+  <text x="516" y="252" class="cap" fill="#2e7d4f">① SUCHE · SOFORT</text>
+  <rect x="560" y="266" width="270" height="92" rx="12" class="box" stroke="#2e7d4f"/>
+  <text x="578" y="292" class="h" fill="#2e7d4f">OpenSearch</text>
+  <text x="578" y="314" class="b">Volltext + Bedeutung (hybrid)</text>
+  <text x="578" y="336" class="m">Kategorien · Synonyme · Zugriffsrechte</text>
+  <line x1="830" y1="312" x2="1046" y2="312" stroke="#2e7d4f" stroke-width="2" marker-end="url(#a-green)"/>
+  <text x="900" y="302" class="m">Treffer</text>
+
+  <!-- hits feed the answer (RAG) -->
+  <line x1="635" y1="358" x2="635" y2="429" stroke="#2e7d4f" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a-green)"/>
+  <text x="645" y="373" class="m">beste Treffer</text>
+
+  <!-- lane 2: AI answer -->
+  <rect x="500" y="395" width="530" height="150" rx="14" fill="#fdf1f7" stroke="#f3cde0"/>
+  <text x="516" y="417" class="cap" fill="#d6006f">② KI-ANTWORT (RAG) · NACH 1–3 S</text>
+  <rect x="530" y="431" width="210" height="92" rx="12" class="box" stroke="#c9ccd6"/>
+  <text x="546" y="457" class="h">Textabschnitte</text>
+  <text x="546" y="479" class="b">aus den besten Treffern</text>
+  <text x="546" y="501" class="m">+ Kontext davor/danach</text>
+  <line x1="740" y1="477" x2="768" y2="477" stroke="#d6006f" stroke-width="2" marker-end="url(#a-pink)"/>
+  <rect x="770" y="431" width="230" height="92" rx="12" class="box" stroke="#d6006f"/>
+  <text x="786" y="457" class="h" fill="#d6006f">KI-Cloud</text>
+  <text x="786" y="479" class="b">antwortet nur aus Quellen</text>
+  <text x="786" y="501" class="m">mit Belegen [1] [2] · live</text>
+  <line x1="1000" y1="477" x2="1046" y2="477" stroke="#d6006f" stroke-width="2" marker-end="url(#a-pink)"/>
+
+  <!-- lane 3: data sources -->
+  <rect x="500" y="560" width="530" height="150" rx="14" fill="#f1f5fd" stroke="#cfdcf5"/>
+  <text x="516" y="582" class="cap" fill="#2563c9">③ DATENQUELLEN (FUNCTION CALLING) · NACH 1–4 S</text>
+  <rect x="530" y="596" width="230" height="92" rx="12" class="box" stroke="#d6006f"/>
+  <text x="546" y="622" class="h" fill="#d6006f">KI-Cloud entscheidet</text>
+  <text x="546" y="644" class="b">Ist eine Datenquelle nötig?</text>
+  <text x="546" y="666" class="m">Werte: Laufschuhe, ≤ 120 €, Gr. 44</text>
+  <line x1="760" y1="642" x2="788" y2="642" stroke="#2563c9" stroke-width="2" marker-end="url(#a-blue)"/>
+  <text x="764" y="634" class="m">ja</text>
+  <rect x="790" y="596" width="210" height="92" rx="12" class="box" stroke="#2563c9"/>
+  <text x="806" y="622" class="h" fill="#2563c9">Shop-API</text>
+  <text x="806" y="644" class="b">Preise · Größen · Lager</text>
+  <text x="806" y="666" class="m">nur lesend · geprüft · gecacht</text>
+  <line x1="1000" y1="642" x2="1046" y2="642" stroke="#2563c9" stroke-width="2" marker-end="url(#a-blue)"/>
+  <text x="546" y="703" class="m">nein → kein Abschnitt, keine Abfrage</text>
+
+  <!-- result page -->
+  <rect x="1048" y="230" width="168" height="480" rx="14" class="box" stroke="#c9ccd6"/>
+  <path d="M1048 244 a14 14 0 0 1 14 -14 h140 a14 14 0 0 1 14 14 v14 h-168z" fill="#f0f1f5"/>
+  <circle cx="1064" cy="244" r="3.5" fill="#c9ccd6"/>
+  <circle cx="1076" cy="244" r="3.5" fill="#c9ccd6"/>
+  <circle cx="1088" cy="244" r="3.5" fill="#c9ccd6"/>
+  <text x="1100" y="248" class="m">Ergebnisseite</text>
+
+  <rect x="1060" y="272" width="144" height="80" rx="8" fill="#f1f8f4"/>
+  <rect x="1060" y="272" width="4" height="80" rx="2" fill="#2e7d4f"/>
+  <text x="1072" y="294" class="b" font-weight="700">Treffer</text>
+  <rect x="1072" y="306" width="118" height="7" rx="3.5" fill="#cfe6d8"/>
+  <rect x="1072" y="321" width="96" height="7" rx="3.5" fill="#cfe6d8"/>
+  <rect x="1072" y="336" width="108" height="7" rx="3.5" fill="#cfe6d8"/>
+
+  <rect x="1060" y="437" width="144" height="80" rx="8" fill="#fdf1f7"/>
+  <rect x="1060" y="437" width="4" height="80" rx="2" fill="#d6006f"/>
+  <text x="1072" y="459" class="b" font-weight="700">KI-Antwort</text>
+  <rect x="1072" y="471" width="118" height="7" rx="3.5" fill="#f3cde0"/>
+  <rect x="1072" y="486" width="90" height="7" rx="3.5" fill="#f3cde0"/>
+  <text x="1072" y="508" class="m">Quellen [1] [2] · 👍 👎</text>
+
+  <rect x="1060" y="602" width="144" height="80" rx="8" fill="#f1f5fd"/>
+  <rect x="1060" y="602" width="4" height="80" rx="2" fill="#2563c9"/>
+  <text x="1072" y="624" class="b" font-weight="700">Passende Produkte</text>
+  <rect x="1072" y="636" width="118" height="7" rx="3.5" fill="#cfdcf5"/>
+  <rect x="1072" y="651" width="100" height="7" rx="3.5" fill="#cfdcf5"/>
+  <rect x="1072" y="666" width="80" height="7" rx="3.5" fill="#cfdcf5"/>
+
+  <!-- footer -->
+  <line x1="40" y1="732" x2="1200" y2="732" stroke="#e4e4ea"/>
+  <circle cx="48" cy="760" r="5" fill="#2563c9"/>
+  <text x="62" y="764" class="b" font-weight="700">Sicher</text>
+  <text x="62" y="784" class="m">Datenquellen nur lesend, Werte gegen ein Schema</text>
+  <text x="62" y="800" class="m">geprüft, Adresse fest im Backend hinterlegt</text>
+
+  <circle cx="448" cy="760" r="5" fill="#2e7d4f"/>
+  <text x="462" y="764" class="b" font-weight="700">Ausfallsicher</text>
+  <text x="462" y="784" class="m">Ohne Guthaben oder bei Störung läuft die normale</text>
+  <text x="462" y="800" class="m">Suche weiter; KI-Teile entfallen still</text>
+
+  <circle cx="848" cy="760" r="5" fill="#d6006f"/>
+  <text x="862" y="764" class="b" font-weight="700">Messbar</text>
+  <text x="862" y="784" class="m">Suchbegriffe, Klicks, 👍/👎, Datenquellen und</text>
+  <text x="862" y="800" class="m">Kosten im Dashboard</text>
+</svg>
