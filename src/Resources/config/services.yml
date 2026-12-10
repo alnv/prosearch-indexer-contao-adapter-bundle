@@ -106,6 +106,57 @@ services:
       $cache: '@?cache.app'
       $secret: '%kernel.secret%'
 
+  # data sources of the search (function calling)
+  Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionSettings:
+    arguments:
+      $routerMaxTokens: '%prosearch_adapter.functions.router_max_tokens%'
+      $routerTimeout: '%prosearch_adapter.functions.router_timeout%'
+      $decisionCacheTtl: '%prosearch_adapter.functions.decision_cache_ttl%'
+      $timeout: '%prosearch_adapter.functions.timeout%'
+      $maxItems: '%prosearch_adapter.functions.max_items%'
+      $maxResponseBytes: '%prosearch_adapter.functions.max_response_bytes%'
+      $maxFunctions: '%prosearch_adapter.functions.max_functions%'
+      $allowHttp: '%prosearch_adapter.functions.allow_http%'
+      $allowPrivateNetworks: '%prosearch_adapter.functions.allow_private_networks%'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Functions\ArgumentValidator: ~
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Functions\ResponseMapper: ~
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Functions\UrlGuard: ~
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Functions\HttpFunctionRepository:
+    arguments:
+      $client: '@http_client'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionRegistry:
+    arguments:
+      $services: !tagged_iterator prosearch.search_function
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionRouter:
+    arguments:
+      $cache: '@?cache.app'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionService:
+    public: true
+    arguments:
+      $cache: '@?cache.app'
+      $logger: '@?logger'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionResultRenderer:
+    public: true
+
+  prosearch.function_rate_limiter:
+    class: Alnv\ProSearchIndexerContaoAdapterBundle\Chat\AnswerRateLimiter
+    arguments:
+      $limit: '%prosearch_adapter.functions.rate_limit%'
+      $cache: '@?cache.app'
+      $secret: '%kernel.secret%'
+      $id: 'prosearch_function'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\FunctionListener:
+    public: true
+
   Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotClient:
     public: true
     arguments:
@@ -185,6 +236,12 @@ services:
       - { name: contao.migration }
 
   Alnv\ProSearchIndexerContaoAdapterBundle\Stats\AnswerLogRepository:
+    public: true
+    arguments:
+      $secret: '%kernel.secret%'
+      $retentionDays: '%prosearch_adapter.stats.log_retention_days%'
+
+  Alnv\ProSearchIndexerContaoAdapterBundle\Stats\FunctionLogRepository:
     public: true
     arguments:
       $secret: '%kernel.secret%'

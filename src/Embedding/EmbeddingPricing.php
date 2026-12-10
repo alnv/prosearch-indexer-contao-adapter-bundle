@@ -11,10 +11,6 @@ use Psr\Log\LoggerInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
-/**
- * Net price of the embedding model per 1M tokens as published by bluebot (GET /v1/models), cached
- * for a day. Never hard coded: null while unknown.
- */
 class EmbeddingPricing
 {
     private const int TTL = 86400;
@@ -31,22 +27,16 @@ class EmbeddingPricing
     )
     {
     }
-
-    /**
-     * EUR (net) per 1M tokens, null if unknown.
-     */
     public function getPricePerMillion(): ?float
     {
         $price = $this->load()['price'] ?? null;
 
         return null === $price ? null : (float)$price;
     }
-
     public function getCurrency(): string
     {
         return (string)($this->load()['currency'] ?? 'EUR');
     }
-
     public function costOf(int $tokens): ?float
     {
         $price = $this->getPricePerMillion();
@@ -60,9 +50,6 @@ class EmbeddingPricing
         $this->cache?->delete($this->key());
     }
 
-    /**
-     * @return array{price?: string|null, currency?: string}
-     */
     private function load(): array
     {
         if (null !== $this->memory) {

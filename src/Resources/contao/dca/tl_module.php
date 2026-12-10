@@ -2,6 +2,7 @@
 
 use Contao\CoreBundle\Util\LocaleUtil;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Categories;
+use Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\FunctionListener;
 use Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\ModuleAiListener;
 use Contao\Environment;
 
@@ -11,8 +12,8 @@ $GLOBALS['TL_DCA']['tl_module']['palettes']['__selector__'][] = 'psSearchToggle'
 $GLOBALS['TL_DCA']['tl_module']['palettes']['__selector__'][] = 'psShowImage';
 $GLOBALS['TL_DCA']['tl_module']['config']['onsubmit_callback'][] = [ModuleAiListener::class, 'onSubmit'];
 
-$GLOBALS['TL_DCA']['tl_module']['palettes']['prosearch_type_ahead'] = '{title_legend},name,headline,type;{search_legend},psLanguage,psDomains;psAutoCompletionType;minKeywordLength,perPage,fuzzy,psOpenDocumentInBrowser;{toggle_legend},psSearchToggle;{display_legend},psShowImage,psResultText,psSummaryLength,psShowDocType,psHideElements,psSearchCategories;{ai_legend},psSemanticSearch;{style_legend},psPreventCssLoading;{redirect_legend:hide},jumpTo;{template_legend:hide},customTpl,psResultsTemplate;{protected_legend:hide:hide},protected;{expert_legend:hide},guests,cssID,space';
-$GLOBALS['TL_DCA']['tl_module']['palettes']['prosearch'] = '{title_legend},name,headline,type;{search_legend},psLanguage,psDomains;minKeywordLength,perPage,fuzzy,psOpenDocumentInBrowser;{toggle_legend},psSearchToggle;{display_legend},psShowImage,psResultText,psSummaryLength,psShowDocType,psHideElements,psSearchCategories;{ai_legend},psSemanticSearch;{style_legend},psPreventCssLoading;{redirect_legend:hide},jumpTo;{template_legend:hide},customTpl,psResultsTemplate;{protected_legend:hide:hide},protected;{expert_legend:hide},guests,cssID,space';
+$GLOBALS['TL_DCA']['tl_module']['palettes']['prosearch_type_ahead'] = '{title_legend},name,headline,type;{search_legend},psLanguage,psDomains;psAutoCompletionType;minKeywordLength,perPage,fuzzy,psOpenDocumentInBrowser;{toggle_legend},psSearchToggle;{display_legend},psShowImage,psResultText,psSummaryLength,psShowDocType,psHideElements,psSearchCategories;{ai_legend},psSemanticSearch,psFunctions;{style_legend},psPreventCssLoading;{redirect_legend:hide},jumpTo;{template_legend:hide},customTpl,psResultsTemplate;{protected_legend:hide:hide},protected;{expert_legend:hide},guests,cssID,space';
+$GLOBALS['TL_DCA']['tl_module']['palettes']['prosearch'] = '{title_legend},name,headline,type;{search_legend},psLanguage,psDomains;minKeywordLength,perPage,fuzzy,psOpenDocumentInBrowser;{toggle_legend},psSearchToggle;{display_legend},psShowImage,psResultText,psSummaryLength,psShowDocType,psHideElements,psSearchCategories;{ai_legend},psSemanticSearch,psFunctions;{style_legend},psPreventCssLoading;{redirect_legend:hide},jumpTo;{template_legend:hide},customTpl,psResultsTemplate;{protected_legend:hide:hide},protected;{expert_legend:hide},guests,cssID,space';
 
 $GLOBALS['TL_DCA']['tl_module']['subpalettes']['psAutoCompletionType_simple'] = '';
 $GLOBALS['TL_DCA']['tl_module']['subpalettes']['psAutoCompletionType_advanced'] = '';
@@ -222,4 +223,15 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['psHideElements'] = [
     'reference' => &$GLOBALS['TL_LANG']['tl_module']['psHideElementsOptions'],
     'eval' => ['multiple' => true, 'tl_class' => 'clr'],
     'sql' => 'blob NULL',
+];
+
+// data sources (function calling): the AI decides per search query whether one of them is called
+$GLOBALS['TL_DCA']['tl_module']['fields']['psFunctions'] = [
+    'inputType' => 'checkbox',
+    'options_callback' => [FunctionListener::class, 'moduleOptions'],
+    'eval' => [
+        'multiple' => true,
+        'tl_class' => 'clr'
+    ],
+    'sql' => 'blob NULL'
 ];

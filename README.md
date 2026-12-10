@@ -55,6 +55,8 @@ Produktseite: https://www.sineos.de/contao/contao-search-pro
 
 - **Semantische Suche:** findet Inhalte auch ohne gemeinsames Stichwort („Karten für Kinder“ → „Familienvorstellung“)
 - **KI-Antwort:** kurze Antwort mit Quellenangaben über den Suchergebnissen, mit Daumen hoch/runter
+- **Datenquellen (Function Calling):** die KI fragt bei passenden Suchanfragen eine API ab (z. B. Spielplan „nächstes
+  Wochenende“) und zeigt deren Ergebnisse in einem eigenen Abschnitt
 - Verarbeitung in der EU, Abrechnung per Prepaid-Guthaben
 
 **Barrierefreiheit** (BFSG, EN 301 549 / WCAG 2.1 AA)
@@ -191,12 +193,52 @@ entfällt dann einfach.
 > (Verarbeitung in der EU). Bitte in der Datenschutzerklärung erwähnen und einen AVV abschließen. KI-Antworten sind
 > im Frontend als KI-generiert gekennzeichnet (AI Act, Art. 50).
 
+### Datenquellen (Function Calling)
+
+Die KI entscheidet pro Suchanfrage, ob eine API abgefragt wird, und füllt deren Parameter aus der Anfrage
+(„Was läuft nächstes Wochenende für Kinder?“ → `date_from: 2026-12-12`, `date_to: 2026-12-13`, `keyword: Kinder`).
+Die Ergebnisse erscheinen in einem eigenen Abschnitt zwischen KI-Antwort und Treffern, ohne Scoring. Benötigt den
+Chat-Key, nicht die semantische Suche.
+
+1. **ProSearch → Datenquellen → Neue Datenquelle:** Funktionsname, **Beschreibung für die KI** (was liefert die
+   Quelle, wann verwenden), Parameter, URL mit Platzhaltern (`https://api.example.org/events?from={date_from}`),
+   Authentifizierung und JSON-Pfade der Antwort (Liste, Titel, URL, Text, Bild, Datum).
+2. **Testen** (Symbol in der Liste): Mit einer Test-Suchanfrage zeigt der Test, ob und mit welchen Werten die KI
+   die Quelle aufruft und was zurückkommt.
+3. Im Frontend-Modul unter **Datenquellen** auswählen.
+
+Eine Beispiel-Datenquelle „Wikipedia (Test)“ ist angelegt (inaktiv).
+
+**Anforderungen an eine API:** nur lesend, ohne Nebenwirkungen (keine Buchung, kein Warenkorb); HTTPS mit
+JSON-Antwort; Parameter als einfache Werte (Text, Zahl, Ja/Nein, Auswahl, Datum `YYYY-MM-DD`); Antwort in wenigen
+Sekunden; pro Eintrag mindestens ein Titel, möglichst eine URL; Fehler als HTTP-Status, „keine Treffer“ als `200`
+mit leerer Liste oder `404`; fester Server-Schlüssel statt Login pro Besucher; nur öffentliche Daten.
+
+**Sicherheit:** Die URL kommt immer aus dem Backend (Platzhalter nur in Pfad und Query, URL-kodiert); Argumente
+außerhalb des Schemas werden verworfen; private und reservierte Adressen sind gesperrt, die geprüfte IP wird für die
+Anfrage festgehalten, Weiterleitungen werden nicht verfolgt; Ergebnisse werden als Text ausgegeben, Links nur
+http(s) oder Pfade der eigenen Website; der API-Schlüssel liegt verschlüsselt in der Datenbank.
+
+**Kosten und Tempo:** Die Entscheidung dauert 1–2 s und kostet rund 0,01 Cent (gpt-oss-120b, `tool_choice:
+required` mit der Zusatzfunktion `no_api_needed`); gleiche Anfragen werden pro Tag gecacht, API-Ergebnisse pro
+Datenquelle (Cache-Dauer im Backend).
+
+**Eigene PHP-Datenquellen** (z. B. Catalog-Manager, Kalender, interne Dienste): `Functions\SearchFunctionInterface`
+implementieren; der Service wird automatisch erkannt (Tag `prosearch.search_function`) und ist im Modul wählbar.
+
+> **Datenschutz:** Die Suchanfrage geht an bluebot, die daraus abgeleiteten Parameter an die API. Bitte in der
+> Datenschutzerklärung erwähnen.
+
 ### Suchanalyse
 
-- **ProSearch → Dashboard:** Kennzahlen, Verlauf, Top-Begriffe, Trends, Suchen ohne Treffer, KI-Antworten
+- **ProSearch → Dashboard:** Kennzahlen, Verlauf, Top-Begriffe, Trends, Suchen ohne Treffer, KI-Antworten,
+  Datenquellen (wie oft die KI eine API abgefragt hat, mit/ohne Ergebnisse, Fehler, Klickrate, Antwortzeit, je
+  Datenquelle und Suchbegriff)
 - **ProSearch → Suchprotokoll:** alle Suchen, CSV-Export, Protokoll leeren
 
-Dashboard und Protokoll sind getrennt für Redakteur:innen freischaltbar. Automatisches Löschen alter Einträge:
+Dashboard und Protokoll sind getrennt für Redakteur:innen freischaltbar. Die Abfragen der Datenquellen landen in
+`tl_search_function_log`; ihre Parameter werden nur als Hash gespeichert. Automatisches Löschen alter Einträge (gilt
+für Suchprotokoll, KI-Antworten und Datenquellen):
 
 ```yaml
 # config/config.yaml
@@ -365,9 +407,11 @@ liefert in `requestToken` ein frisches Token. Bei `403` einmal mit diesem Token 
 
 | Endpunkt | Parameter | Antwort |
 |---|---|---|
-| `POST /prosearch/search/results` | `query`, `module`, `root`, optional `categories[]`, `group`, `search_after`, `view` | `{keywords, results: {hits, total, didYouMean, searchAfter, answer}, view?, requestToken}` |
+| `POST /prosearch/search/results` | `query`, `module`, `root`, optional `categories[]`, `group`, `search_after`, `view` | `{keywords, results: {hits, total, didYouMean, searchAfter, answer, functions}, view?, requestToken}` |
 | `POST /prosearch/search/autocompletion` | `query`, `module`, `root` | `{keywords, results: {hits: [{term}], didYouMean}, requestToken}` |
 | `POST /prosearch/search/answer` | wie Suche; mit `Accept: text/event-stream` als Stream | KI-Antwort mit Quellen |
+| `POST /prosearch/search/functions` | wie Suche | `{result: {function, heading, count, cached}, view: {html}}` oder `{result: null, reason}` |
+| `POST /prosearch/search/functions/click` | `token` (Attribut `data-ps-function-log` des Abschnitts) | `{stored}` |
 | `POST /prosearch/stat/click` | `url`, `query`, optional `categories[]` | `{requestToken}` |
 
 ```js

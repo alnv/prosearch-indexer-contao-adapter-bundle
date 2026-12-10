@@ -66,7 +66,7 @@ class BluebotClient
      *
      * @param array<string, mixed> $payload model, messages, max_tokens …
      *
-     * @return array{content: string, finish_reason: string, usage: array{prompt_tokens: int, completion_tokens: int, total_tokens: int}, credits_remaining: string|null, model: string}
+     * @return array{content: string, tool_calls: list<array<string, mixed>>, finish_reason: string, usage: array{prompt_tokens: int, completion_tokens: int, total_tokens: int}, credits_remaining: string|null, model: string}
      */
     public function chatCompletions(BluebotConnection $connection, array $payload, ?float $timeout = null): array
     {
@@ -82,6 +82,8 @@ class BluebotClient
 
         return [
             'content' => (string)($choice['message']['content'] ?? ''),
+            // function calling: [{id, type: "function", function: {name, arguments (JSON string)}}]
+            'tool_calls' => array_values(array_filter((array)($choice['message']['tool_calls'] ?? []), 'is_array')),
             'finish_reason' => (string)($choice['finish_reason'] ?? ''),
             'usage' => self::tokenUsage($data['usage'] ?? null),
             'credits_remaining' => isset($headers['x-credits-remaining'][0]) ? (string)$headers['x-credits-remaining'][0] : null,

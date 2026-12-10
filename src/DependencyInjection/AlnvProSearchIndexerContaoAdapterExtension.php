@@ -2,6 +2,7 @@
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\DependencyInjection;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\SearchFunctionInterface;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -37,11 +38,14 @@ class AlnvProSearchIndexerContaoAdapterExtension extends Extension
             throw new \InvalidArgumentException('alnv_pro_search_indexer_contao_adapter.indexing.chunk_overlap must be smaller than chunk_size.');
         }
 
-        foreach (['indexing', 'queue', 'embeddings', 'chat'] as $section) {
+        foreach (['indexing', 'queue', 'embeddings', 'chat', 'functions'] as $section) {
             foreach ($config[$section] as $key => $value) {
                 $container->setParameter('prosearch_adapter.' . $section . '.' . $key, $value);
             }
         }
+
+        // own data sources of other bundles/the app: implement SearchFunctionInterface (autoconfigured)
+        $container->registerForAutoconfiguration(SearchFunctionInterface::class)->addTag('prosearch.search_function');
 
         $loader = new YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
         $loader->load('services.yml');

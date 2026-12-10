@@ -108,6 +108,7 @@
         this.total = config.total || 0;
         this.request = null;
         this.answerRequest = null;
+        this.functionsRequest = null;
         this.timer = null;
         this.suggestTimer = null;
         this.options = [];
@@ -141,8 +142,15 @@
         if (this.content) {
             this.content.addEventListener('click', function (event) {
                 var link = event.target.closest('a[href]');
-                if (link && self.content.contains(link) && (link.closest('.result-hit') || link.closest('[data-ps-answer]'))) {
+                if (link && self.content.contains(link) && (link.closest('.result-hit') || link.closest('[data-ps-answer]') || link.closest('[data-ps-function]'))) {
                     self.sendStat(link.href);
+                }
+                // statistics of the data source (signed row id of the request)
+                var functionSection = link && link.closest('[data-ps-function-log]');
+                if (functionSection && self.config.endpoints.functionsClick) {
+                    post(self.config.endpoints.functionsClick, {token: functionSection.getAttribute('data-ps-function-log')}, {keepalive: true}).catch(function () {
+                        // statistics must never block the navigation
+                    });
                 }
             });
         }
@@ -408,6 +416,7 @@
     ProSearch.prototype.abort = function () {
         this.abortResults();
         this.abortAnswer();
+        this.abortFunctions();
     };
 
     ProSearch.prototype.abortResults = function () {
@@ -456,6 +465,10 @@
             // the AI answer is requested afterwards, so it never delays the results
             if (json.results && true === json.results.answer) {
                 self.loadAnswer();
+            }
+            // data sources (function calling) in parallel to the answer
+            if (json.results && true === json.results.functions) {
+                self.loadFunctions();
             }
         }).catch(function (error) {
             self.onError(error);
@@ -641,8 +654,9 @@
 
     // the loading icon of the search button also runs while the AI answer is generated
     ProSearch.prototype.updateSpinner = function () {
-        var loading = !!this.loadingResults || !!this.answerRequest;
+        var loading = !!this.loadingResults || !!this.answerRequest || !!this.functionsRequest;
         this.root.classList.toggle('loading_answer', !!this.answerRequest);
+        this.root.classList.toggle('loading_functions', !!this.functionsRequest);
         if (this.icon && this.spinner) {
             this.icon.hidden = loading;
             this.spinner.hidden = !loading;
@@ -671,6 +685,70 @@
         }, {keepalive: true}).catch(function () {
             // statistics must never block the navigation
         });
+    };
+
+    /* ---------- data sources (function calling, /prosearch/search/functions) ---------- */
+
+    ProSearch.prototype.abortFunctions = function () {
+        if (this.functionsRequest) {
+            this.functionsRequest.abort();
+            this.functionsRequest = null;
+            this.updateSpinner();
+        }
+    };
+
+    ProSearch.prototype.loadFunctions = function () {
+        var self = this;
+        var endpoint = this.config.endpoints && this.config.endpoints.functions;
+
+        if (!endpoint || !this.content) {
+            return;
+        }
+
+        this.abortFunctions();
+        var controller = this.functionsRequest = new AbortController();
+        var params = this.params(false);
+        delete params.view;
+        this.updateSpinner();
+
+        var done = function () {
+            if (self.functionsRequest === controller) {
+                self.functionsRequest = null;
+                self.updateSpinner();
+            }
+        };
+
+        post(endpoint, params, {signal: controller.signal}).then(function (json) {
+            if (controller.signal.aborted || !json.result || !json.view || !json.view.html) {
+                return;
+            }
+
+            var template = document.createElement('template');
+            template.innerHTML = json.view.html;
+            var section = template.content.firstElementChild;
+
+            if (!section) {
+                return;
+            }
+
+            // below the AI answer, above categories and results
+            var answer = self.content.querySelector('[data-ps-answer]');
+            var anchor = self.content.querySelector('[data-ps-categories]') || self.content.querySelector('[data-ps-results]');
+            if (answer) {
+                answer.parentNode.insertBefore(section, answer.nextSibling);
+            } else if (anchor && anchor.parentNode) {
+                anchor.parentNode.insertBefore(section, anchor);
+            } else {
+                self.content.insertBefore(section, self.content.firstChild);
+            }
+
+            self.announce(format(self.labels.functionsReady, [json.result.heading || '']));
+        }).catch(function (error) {
+            // optional section: never an error message
+            if (error && 'AbortError' !== error.name && window.console) {
+                window.console.warn(error);
+            }
+        }).then(done);
     };
 
     /* ---------- AI answer (server-sent events of /prosearch/search/answer) ---------- */

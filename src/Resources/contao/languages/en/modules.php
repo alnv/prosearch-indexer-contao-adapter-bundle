@@ -15,3 +15,4 @@ $GLOBALS['TL_LANG']['FMD']['prosearch'] = ['ProSearch', 'Search field with live 
 
 $GLOBALS['TL_LANG']['MOD']['embeddings'] = ['Embeddings', 'Hybrid search: embedding status, usage and queue'];
 $GLOBALS['TL_LANG']['MOD']['prosearchwallet'] = ['Wallet', 'Wallet of the active licence: credit, top-ups and invoices'];
+$GLOBALS['TL_LANG']['MOD']['searchfunctions'] = ['Data sources', 'APIs the AI queries for matching search queries (function calling)'];

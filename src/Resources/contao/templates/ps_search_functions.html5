@@ -1,0 +1,23 @@
+<section class="ps-search__functions" id="<?= $this->id ?>" aria-labelledby="<?= $this->id ?>_heading" data-ps-function="<?= $this->function ?>"<?php if ($this->clickToken): ?> data-ps-function-log="<?= $this->clickToken ?>"<?php endif; ?>>
+  <h2 class="ps-search__functions-heading" id="<?= $this->id ?>_heading"><?= $this->heading ?> <span class="ps-search__functions-count"><?= $this->countLabel ?></span></h2>
+  <ul class="ps-search__functions-list" role="list">
+    <?php foreach ($this->items as $item): ?>
+      <li class="ps-search__functions-item<?= $item['image'] ? ' with-image' : '' ?>">
+        <?php if ($item['url']): ?><a class="ps-search__functions-link" href="<?= $item['url'] ?>"<?php if ($item['external']): ?> target="_blank" rel="noopener"<?php endif; ?>><?php else: ?><div class="ps-search__functions-link"><?php endif; ?>
+          <?php if ($item['image']): ?>
+            <span class="ps-search__functions-image"><img src="<?= $item['image'] ?>" alt="" loading="lazy" decoding="async"></span>
+          <?php endif; ?>
+          <span class="ps-search__functions-text">
+            <?php if ($item['date']): ?>
+              <?php if ($item['datetime']): ?><time class="ps-search__functions-date" datetime="<?= $item['datetime'] ?>"><?= $item['date'] ?></time><?php else: ?><span class="ps-search__functions-date"><?= $item['date'] ?></span><?php endif; ?>
+            <?php endif; ?>
+            <strong class="ps-search__functions-title"><?= $item['title'] ?></strong>
+            <?php if ($item['text']): ?><span class="ps-search__functions-description"><?= $item['text'] ?></span><?php endif; ?>
+            <?php foreach ($item['meta'] as $label => $value): ?><span class="ps-search__functions-meta"><?= $label ?>: <?= $value ?></span><?php endforeach; ?>
+            <?php if ($item['external']): ?><span class="invisible"><?= $this->newWindowLabel ?></span><?php endif; ?>
+          </span>
+        <?php if ($item['url']): ?></a><?php else: ?></div><?php endif; ?>
+      </li>
+    <?php endforeach; ?>
+  </ul>
+</section>

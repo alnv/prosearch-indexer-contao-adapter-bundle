@@ -18,6 +18,7 @@ class SearchDashboard
         private readonly SearchStatsLogger $statsLogger,
         private readonly ?AnswerLogRepository $answerLog = null,
         private readonly ?ChatPricing $chatPricing = null,
+        private readonly ?FunctionLogRepository $functionLog = null,
     )
     {
     }
@@ -90,6 +91,31 @@ class SearchDashboard
             'trends' => $this->getTrends($period, $hasPrevious),
             'zeroTerms' => $this->repository->getTopTerms($start, $end, self::LIST_LIMIT, 0, true),
             'answers' => $this->getAnswers($start, $end),
+            'functions' => $this->getFunctions($start, $end),
+        ];
+    }
+
+    /**
+     * Data source requests (function calling) of the period; null before the first request.
+     */
+    private function getFunctions(?int $start, int $end): ?array
+    {
+        if (null === $this->functionLog || 0 === $this->functionLog->totals(null, time() + 1)['requests']) {
+            return null;
+        }
+
+        $totals = $this->functionLog->totals($start, $end);
+        $calls = $totals['called'] + $totals['empty'];
+
+        return [
+            'totals' => $totals,
+            // searches for which the model chose a data source
+            'callRate' => $this->rate($calls, $totals['requests']),
+            'resultRate' => $this->rate($totals['called'], $calls),
+            'clickRate' => $this->rate($totals['clicked'], $totals['called']),
+            'errorRate' => $this->rate($totals['errors'], $totals['requests']),
+            'functions' => $this->functionLog->byFunction($start, $end),
+            'terms' => $this->functionLog->topTerms($start, $end, self::LIST_LIMIT),
         ];
     }
 

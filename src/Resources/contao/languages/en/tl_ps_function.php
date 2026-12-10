@@ -1,0 +1,50 @@
+<?php
+
+$GLOBALS['TL_LANG']['tl_ps_function']['title_legend'] = 'Data source';
+$GLOBALS['TL_LANG']['tl_ps_function']['ai_legend'] = 'Description for the AI';
+$GLOBALS['TL_LANG']['tl_ps_function']['request_legend'] = 'Request';
+$GLOBALS['TL_LANG']['tl_ps_function']['mapping_legend'] = 'Response mapping (JSON paths)';
+$GLOBALS['TL_LANG']['tl_ps_function']['limit_legend'] = 'Limits and cache';
+$GLOBALS['TL_LANG']['tl_ps_function']['test_legend'] = 'Test';
+
+$GLOBALS['TL_LANG']['tl_ps_function']['title'] = ['Title', 'Name in the back end.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['name'] = ['Function name', 'Unique name for the AI, lower case letters, digits and "_" only, e.g. find_events.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['heading'] = ['Heading in the front end', 'Heading of the result section, e.g. "From the programme". Empty = title.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['published'] = ['Active', 'The data source can be selected in front end modules.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['description'] = ['Description for the AI', 'What does the data source return and when should it be used? Example: "Finds performances by date and keyword. Use it for questions about dates, performances or show times."'];
+$GLOBALS['TL_LANG']['tl_ps_function']['parameters'] = ['Parameters', 'Values the AI derives from the query. Placeholders like {date_from} in the URL are replaced, the other parameters are sent as query string (GET) or JSON body (POST).'];
+$GLOBALS['TL_LANG']['tl_ps_function']['parameterName'] = ['Name'];
+$GLOBALS['TL_LANG']['tl_ps_function']['parameterType'] = ['Type'];
+$GLOBALS['TL_LANG']['tl_ps_function']['parameterDescription'] = ['Description for the AI'];
+$GLOBALS['TL_LANG']['tl_ps_function']['parameterOptions'] = ['Options (comma)'];
+$GLOBALS['TL_LANG']['tl_ps_function']['parameterRequired'] = ['Required'];
+$GLOBALS['TL_LANG']['tl_ps_function']['parameterTypes'] = ['string' => 'Text', 'integer' => 'Integer', 'number' => 'Number', 'boolean' => 'Yes/no', 'date' => 'Date (YYYY-MM-DD)', 'enum' => 'Options'];
+$GLOBALS['TL_LANG']['tl_ps_function']['method'] = ['Method', 'Read-only requests only: the data source must not change anything (no booking, no cart).'];
+$GLOBALS['TL_LANG']['tl_ps_function']['url'] = ['URL', 'Absolute https URL of the API, placeholders only in path and query, e.g. https://api.example.org/events?from={date_from}.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['headers'] = ['Additional headers', 'Fixed request headers (no secrets, use "Authentication").'];
+$GLOBALS['TL_LANG']['tl_ps_function']['headerName'] = ['Name'];
+$GLOBALS['TL_LANG']['tl_ps_function']['headerValue'] = ['Value'];
+$GLOBALS['TL_LANG']['tl_ps_function']['authType'] = ['Authentication', 'Fixed server key of the API.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['authTypes'] = ['none' => 'None', 'header' => 'API key header', 'bearer' => 'Bearer token', 'query' => 'API key query parameter'];
+$GLOBALS['TL_LANG']['tl_ps_function']['authName'] = ['Header or parameter name', 'e.g. X-Api-Key or api_key.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['authSecret'] = ['Key', 'Stored encrypted, never shown in the form.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['itemsPath'] = ['Path of the result list', 'e.g. data.items; empty = the response is the list.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['titlePath'] = ['Title', 'Path inside an entry, default: title.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['urlPath'] = ['URL', 'Path of the detail page, default: url.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['textPath'] = ['Text', 'Short description (optional).'];
+$GLOBALS['TL_LANG']['tl_ps_function']['imagePath'] = ['Image', 'Image URL (optional, http/https only).'];
+$GLOBALS['TL_LANG']['tl_ps_function']['datePath'] = ['Date', 'Date/time (optional, ISO values are formatted).'];
+$GLOBALS['TL_LANG']['tl_ps_function']['urlBase'] = ['Base URL', 'For relative URLs and images of the API (optional).'];
+$GLOBALS['TL_LANG']['tl_ps_function']['maxItems'] = ['Maximum entries', 'At most this many results are shown (default and upper limit: configuration).'];
+$GLOBALS['TL_LANG']['tl_ps_function']['timeout'] = ['Timeout (seconds)', 'After that the section is skipped. Default: 3.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['cacheTtl'] = ['Cache (seconds)', 'Identical requests are served from the cache for this long, 0 = no cache.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['testQuery'] = ['Test query', 'For "Test": the AI decides like in the search whether and with which values the data source is called.'];
+$GLOBALS['TL_LANG']['tl_ps_function']['testArguments'] = ['Test parameters (JSON)', 'Without test query: fixed values, e.g. {"date_from": "2026-12-20"}.'];
+
+$GLOBALS['TL_LANG']['tl_ps_function']['new'] = ['New data source', 'Create a data source'];
+$GLOBALS['TL_LANG']['tl_ps_function']['edit'] = 'Edit data source ID %s';
+$GLOBALS['TL_LANG']['tl_ps_function']['copy'] = 'Duplicate data source ID %s';
+$GLOBALS['TL_LANG']['tl_ps_function']['test'] = 'Test data source ID %s';
+$GLOBALS['TL_LANG']['tl_ps_function']['toggle'] = 'Toggle data source ID %s';
+$GLOBALS['TL_LANG']['tl_ps_function']['delete'] = 'Delete data source ID %s';
+$GLOBALS['TL_LANG']['tl_ps_function']['show'] = 'Show details of data source ID %s';

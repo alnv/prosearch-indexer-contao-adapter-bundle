@@ -20,6 +20,7 @@ class AnswerRateLimiter
         private readonly int                     $limit = 10,
         private readonly ?CacheItemPoolInterface $cache = null,
         private readonly string                  $secret = '',
+        private readonly string                  $id = 'prosearch_answer',
     )
     {
     }
@@ -31,7 +32,7 @@ class AnswerRateLimiter
         }
 
         $this->factory ??= new RateLimiterFactory(
-            ['id' => 'prosearch_answer', 'policy' => 'sliding_window', 'limit' => $this->limit, 'interval' => '1 minute'],
+            ['id' => $this->id, 'policy' => 'sliding_window', 'limit' => $this->limit, 'interval' => '1 minute'],
             null !== $this->cache ? new CacheStorage($this->cache) : new InMemoryStorage(),
         );
 

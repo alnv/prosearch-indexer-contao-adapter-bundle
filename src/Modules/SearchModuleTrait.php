@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Modules;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ChatSettings;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionService;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Categories;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\DisplayOptions;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\FrontendRequestToken;
@@ -184,7 +185,8 @@ trait SearchModuleTrait
                 'results' => $router->generate('prosearch-controller.search_results'),
                 'autocomplete' => $router->generate('prosearch-controller.search_autocompletion'),
                 'click' => $router->generate('prosearch-stat-controller.click'),
-            ] + (ChatSettings::moduleAllows($this->objModel) && $container->get(ChatSettings::class)->canAnswer() ? ['answer' => $router->generate('prosearch-controller.search_answer'), 'answerFeedback' => $router->generate('prosearch-controller.search_answer_feedback')] : []),
+            ] + (ChatSettings::moduleAllows($this->objModel) && $container->get(ChatSettings::class)->canAnswer() ? ['answer' => $router->generate('prosearch-controller.search_answer'), 'answerFeedback' => $router->generate('prosearch-controller.search_answer_feedback')] : [])
+              + ($container->get(FunctionService::class)->isAvailableFor($this->objModel) ? ['functions' => $router->generate('prosearch-controller.search_functions'), 'functionsClick' => $router->generate('prosearch-controller.search_functions_click')] : []),
             'labels' => [
                 'loading' => $lang['searchResultsLoading'] ?? 'Searching …',
                 'error' => $lang['searchResultsError'] ?? 'The search is currently not available.',
@@ -204,6 +206,7 @@ trait SearchModuleTrait
                 'answerUp' => $lang['searchAnswerUp'] ?? 'Yes, helpful',
                 'answerDown' => $lang['searchAnswerDown'] ?? 'No, not helpful',
                 'answerThanks' => $lang['searchAnswerThanks'] ?? 'Thank you for your feedback.',
+                'functionsReady' => $lang['searchFunctionsReady'] ?? 'Further results from "%s" available above the search results.',
             ],
         ];
 

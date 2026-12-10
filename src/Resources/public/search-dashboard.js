@@ -95,6 +95,28 @@
             aiDownHint: 'Inhalte zu diesen Begriffen prüfen oder ergänzen',
             aiUpTerms: 'Hilfreiche Antworten (👍)',
             aiNoRatings: 'Noch keine Bewertungen im Zeitraum.',
+            fnHeading: 'Datenquellen',
+            fnHint: 'APIs, die die KI passend zur Suchanfrage abgefragt hat',
+            fnRequests: 'Geprüfte Suchanfragen',
+            fnRequestsSub: '{c} mit Datenquelle · {n} ohne',
+            fnCallRate: 'Datenquelle abgefragt',
+            fnCallRateSub: '{r} mit Ergebnissen · {e} ohne Ergebnis',
+            fnClickRate: 'Klickrate der Ergebnisse',
+            fnClickRateSub: '{c} Klicks',
+            fnErrorRate: 'Fehler',
+            fnErrorRateSub: 'Ø Antwortzeit {s} s · {k} aus dem Cache',
+            fnTable: 'Nach Datenquelle',
+            fnTerms: 'Suchbegriffe mit Datenquelle',
+            fnTermsHint: 'Diese Anfragen hat die KI an eine Datenquelle weitergegeben',
+            fnColSource: 'Datenquelle',
+            fnColCalls: 'Abfragen',
+            fnColResults: 'mit Ergebnissen',
+            fnColEmpty: 'leer',
+            fnColErrors: 'Fehler',
+            fnColClicks: 'Klicks',
+            fnColItems: 'Ø Einträge',
+            fnColDuration: 'Ø Zeit',
+            fnNoCalls: 'Keine Abfragen im Zeitraum.',
             table: 'Alle Suchanfragen',
             tableSearch: 'Suchbegriff filtern',
             perPage: 'Einträge pro Seite',
@@ -226,6 +248,28 @@
             aiDownHint: 'Check or add content for these terms',
             aiUpTerms: 'Helpful answers (👍)',
             aiNoRatings: 'No ratings in this period yet.',
+            fnHeading: 'Data sources',
+            fnHint: 'APIs the AI queried for matching search queries',
+            fnRequests: 'Checked search queries',
+            fnRequestsSub: '{c} with data source · {n} without',
+            fnCallRate: 'Data source queried',
+            fnCallRateSub: '{r} with results · {e} without result',
+            fnClickRate: 'Click rate of the results',
+            fnClickRateSub: '{c} clicks',
+            fnErrorRate: 'Errors',
+            fnErrorRateSub: 'avg. response time {s} s · {k} from the cache',
+            fnTable: 'By data source',
+            fnTerms: 'Search terms with data source',
+            fnTermsHint: 'The AI passed these queries to a data source',
+            fnColSource: 'Data source',
+            fnColCalls: 'Requests',
+            fnColResults: 'with results',
+            fnColEmpty: 'empty',
+            fnColErrors: 'Errors',
+            fnColClicks: 'Clicks',
+            fnColItems: 'avg. entries',
+            fnColDuration: 'avg. time',
+            fnNoCalls: 'No requests in this period.',
             table: 'All searches',
             tableSearch: 'Filter search terms',
             perPage: 'Entries per page',
@@ -675,6 +719,22 @@
         ]);
         this.root.appendChild(this.aiSection);
 
+        // data sources (hidden until the first request)
+        var fn = h('div', {class: 'ps-dash__kpis'});
+        ['fnRequests', 'fnCallRate', 'fnClickRate', 'fnErrorRate'].forEach(function (key) {
+            fn.appendChild(self.kpiCard(key, t[key]));
+        });
+        var fnGrid = h('div', {class: 'ps-dash__grid'});
+        fnGrid.appendChild(this.listCard('fnTable', t.fnTable));
+        this.cards.fnTable.card.classList.add('ps-dash__card--wide');
+        fnGrid.appendChild(this.listCard('fnTerms', t.fnTerms, t.fnTermsHint));
+        this.fnSection = h('section', {class: 'ps-dash__section', 'aria-labelledby': 'ps-h-fn', hidden: true}, [
+            h('h3', {id: 'ps-h-fn', class: 'ps-dash__section-title'}, [t.fnHeading + ' ', h('span', {class: 'ps-dash__muted', text: '· ' + t.fnHint})]),
+            fn,
+            fnGrid
+        ]);
+        this.root.appendChild(this.fnSection);
+
         this.root.appendChild(this.buildTable());
         this.root.appendChild(this.buildDialog());
         this.updatePresetButtons();
@@ -951,6 +1011,65 @@
         this.renderTrends();
         this.renderZeroTerms(d.zeroTerms);
         this.renderAnswers(d.answers);
+        this.renderFunctions(d.functions);
+    };
+
+    Dashboard.prototype.renderFunctions = function (f) {
+        var t = this.t;
+        var self = this;
+        this.fnSection.hidden = !f;
+        if (!f) {
+            return;
+        }
+        var n = f.totals;
+        var percent = function (value) {
+            return value === null || value === undefined ? '–' : self.formatDecimal(value) + ' %';
+        };
+        var seconds = function (ms) {
+            return self.formatDecimal(Math.round((ms || 0) / 100) / 10);
+        };
+
+        this.setKpi('fnRequests', this.formatNumber(n.requests), null, fmt(t.fnRequestsSub, {c: this.formatNumber(n.called + n.empty), n: this.formatNumber(n.no_function)}));
+        this.setKpi('fnCallRate', percent(f.callRate), null, fmt(t.fnCallRateSub, {r: this.formatNumber(n.called), e: this.formatNumber(n.empty)}));
+        this.setKpi('fnClickRate', percent(f.clickRate), null, fmt(t.fnClickRateSub, {c: this.formatNumber(n.clicks)}));
+        this.setKpi('fnErrorRate', percent(f.errorRate), null, fmt(t.fnErrorRateSub, {s: seconds(n.avg_duration), k: this.formatNumber(n.cached)}));
+
+        var table = this.cards.fnTable.content;
+        table.textContent = '';
+        if (!f.functions.length) {
+            table.appendChild(h('p', {class: 'ps-dash__muted', text: t.fnNoCalls}));
+        } else {
+            table.appendChild(h('div', {class: 'ps-dash__table-wrap'}, [h('table', {class: 'ps-dash__table'}, [
+                h('thead', {}, [h('tr', {}, [t.fnColSource, t.fnColCalls, t.fnColResults, t.fnColEmpty, t.fnColErrors, t.fnColClicks, t.fnColItems, t.fnColDuration].map(function (label, i) {
+                    return h('th', {scope: 'col', class: i ? 'is-num' : '', text: label});
+                }))]),
+                h('tbody', {}, f.functions.map(function (row) {
+                    return h('tr', {}, [
+                        h('th', {scope: 'row', text: row.title ? row.title + ' (' + row.function + ')' : row.function}),
+                        h('td', {class: 'is-num', text: self.formatNumber(row.calls)}),
+                        h('td', {class: 'is-num', text: self.formatNumber(row.called)}),
+                        h('td', {class: 'is-num', text: self.formatNumber(row.empty)}),
+                        h('td', {class: 'is-num', text: self.formatNumber(row.errors)}),
+                        h('td', {class: 'is-num', text: self.formatNumber(row.clicks)}),
+                        h('td', {class: 'is-num', text: self.formatDecimal(row.avg_items)}),
+                        h('td', {class: 'is-num', text: seconds(row.avg_duration) + ' s'})
+                    ]);
+                }))
+            ])]));
+        }
+
+        var terms = this.cards.fnTerms.content;
+        terms.textContent = '';
+        if (!f.terms.length) {
+            terms.appendChild(h('p', {class: 'ps-dash__muted', text: t.fnNoCalls}));
+            return;
+        }
+        terms.appendChild(h('ol', {class: 'ps-dash__rank'}, f.terms.map(function (item) {
+            return h('li', {}, [
+                self.termButton(item.keyword),
+                h('span', {class: 'ps-dash__rank-meta', text: item.function + ' · ' + self.formatNumber(item.calls) + '×'})
+            ]);
+        })));
     };
 
     Dashboard.prototype.renderAnswers = function (a) {

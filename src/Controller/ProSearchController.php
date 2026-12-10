@@ -11,8 +11,12 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\AnswerRateLimiter;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\AnswerService;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ChatSettings;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ClientAbortedException;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionContext;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionResultRenderer;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionService;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Categories;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\AnswerLogRepository;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\FunctionLogRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\FrontendRequestToken;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\IndexNameResolver;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\DisplayOptions;
@@ -26,6 +30,7 @@ use Contao\ModuleModel;
 use Contao\PageModel;
 use Contao\StringUtil;
 use Contao\System;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -49,6 +54,11 @@ class ProSearchController extends AbstractController
         private readonly ?AnswerRateLimiter $answerRateLimiter = null,
         private readonly ?LoggerInterface $logger = null,
         private readonly ?AnswerLogRepository $answerLog = null,
+        private readonly ?FunctionService $functionService = null,
+        private readonly ?FunctionResultRenderer $functionRenderer = null,
+        #[Autowire(service: 'prosearch.function_rate_limiter')]
+        private readonly ?AnswerRateLimiter $functionRateLimiter = null,
+        private readonly ?FunctionLogRepository $functionLog = null,
     ) {
     }
 
@@ -98,7 +108,79 @@ class ProSearchController extends AbstractController
         // the front end requests the AI answer separately, so it never delays the results
         $result['results']['answer'] = ($result['results']['answerable'] ?? false) && ChatSettings::moduleAllows($module ?? ('' !== $params['module'] ? ModuleModel::findByPk($params['module']) : null)) && (bool) $this->chatSettings?->canAnswer();
 
+        // data sources (function calling): also requested separately, never on "load more"
+        $result['results']['functions'] = '' === $params['search_after'] && (bool) $this->functionService?->isAvailableFor($module ?? ('' !== $params['module'] ? ModuleModel::findByPk($params['module']) : null));
+
         return $this->requestToken()->createResponse($result);
+    }
+
+    /**
+     * Data source of a search query (same parameters as the search): the AI decides whether one of the data
+     * sources of the module is needed and with which arguments; the result is returned as rendered section
+     * ("view") or null with a reason.
+     */
+    #[Route(path: '/prosearch/search/functions', name: 'prosearch-controller.search_functions', methods: ['POST'])]
+    public function getFunctionResults(Request $request): JsonResponse
+    {
+        $this->container->get('contao.framework')->initialize();
+
+        if (!$this->requestToken()->isValid($request)) {
+            return $this->requestToken()->createInvalidTokenResponse();
+        }
+
+        $this->closeSession($request);
+        $params = $this->getParams($request);
+        $module = '' !== $params['module'] ? ModuleModel::findByPk($params['module']) : null;
+
+        if (null === $this->functionService || !$this->functionService->isAvailableFor($module)) {
+            return $this->requestToken()->createResponse(['result' => null, 'reason' => 'disabled']);
+        }
+
+        if (null !== $this->functionRateLimiter && !$this->functionRateLimiter->consume($request->getClientIp())) {
+            return $this->requestToken()->createResponse(['result' => null, 'reason' => 'rate_limit'], Response::HTTP_TOO_MANY_REQUESTS);
+        }
+
+        $this->applyLanguage($request, $params['root']);
+        $root = '' !== $params['root'] ? PageModel::findByPk($params['root']) : null;
+        $language = (string) ($root?->language ?: ($GLOBALS['TL_LANGUAGE'] ?? ''));
+        $query = html_entity_decode($params['query'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        $started = microtime(true);
+        $result = $this->functionService->run($query, $module, new FunctionContext($query, $language, (int) $params['root'], (int) $params['module']));
+        // keyword encoded like the search statistics, arguments only as hash
+        $logId = 'disabled' === $result->reason ? null : $this->functionLog?->log($result, (int) $params['module'], (int) $params['root'], $params['query'], (int) round((microtime(true) - $started) * 1000));
+
+        if (!$result->hasItems()) {
+            return $this->requestToken()->createResponse(['result' => null, 'reason' => $result->reason ?: 'empty']);
+        }
+
+        return $this->requestToken()->createResponse([
+            'result' => [
+                'function' => $result->function,
+                'heading' => $result->heading,
+                'count' => \count($result->items),
+                'cached' => $result->cached,
+            ],
+            'view' => ['html' => $this->functionRenderer()->render($result, $this->sanitizeId($params['id_prefix']), clickToken: null !== $logId ? $this->functionLog->clickToken($logId) : '')],
+        ]);
+    }
+
+    /**
+     * Click on a result link of a data source ("token" from the data-ps-function-log attribute).
+     */
+    #[Route(path: '/prosearch/search/functions/click', name: 'prosearch-controller.search_functions_click', methods: ['POST'])]
+    public function countFunctionClick(Request $request): JsonResponse
+    {
+        $this->container->get('contao.framework')->initialize();
+
+        if (!$this->requestToken()->isValid($request)) {
+            return $this->requestToken()->createInvalidTokenResponse();
+        }
+
+        $this->closeSession($request);
+        $stored = null !== $this->functionLog && $this->functionLog->click($this->scalar(Input::post('token')));
+
+        return $this->requestToken()->createResponse(['stored' => $stored], $stored ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
     /**
@@ -404,6 +486,11 @@ class ProSearchController extends AbstractController
     private function resultProvider(): SearchResultProvider
     {
         return $this->resultProvider ?? new SearchResultProvider($this->searchService, $this->indexNameResolver);
+    }
+
+    private function functionRenderer(): FunctionResultRenderer
+    {
+        return $this->functionRenderer ?? new FunctionResultRenderer();
     }
 
     private function panelRenderer(): SearchPanelRenderer

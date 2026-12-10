@@ -56,3 +56,6 @@ $GLOBALS['TL_LANG']['MSC']['psAnalyzer'] = [
 ];
 $GLOBALS['TL_LANG']['MSC']['searchToggleOpen'] = 'Suche öffnen';
 $GLOBALS['TL_LANG']['MSC']['searchToggleClose'] = 'Suche schließen';
+$GLOBALS['TL_LANG']['MSC']['searchFunctionsLoading'] = 'Weitere Ergebnisse werden geladen …';
+$GLOBALS['TL_LANG']['MSC']['searchFunctionsReady'] = 'Weitere Ergebnisse aus „%s“ über den Suchergebnissen verfügbar.';
+$GLOBALS['TL_LANG']['MSC']['searchFunctionsCount'] = '%s Einträge';

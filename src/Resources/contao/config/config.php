@@ -2,6 +2,7 @@
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\EmbeddingsPage;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\SearchStatsDashboardPage;
+use Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\FunctionListener;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Backend;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\IndicesModel;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Modules\ElasticsearchModule;
@@ -42,6 +43,13 @@ ArrayUtil::arrayInsert($GLOBALS['BE_MOD'], 3, [
             'name' => 'synonyms',
             'tables' => [
                 'tl_synonyms'
+            ]
+        ],
+        'searchfunctions' => [
+            'name' => 'searchfunctions',
+            'testFunction' => [FunctionListener::class, 'test'],
+            'tables' => [
+                'tl_ps_function'
             ]
         ],
         'indices' => [
