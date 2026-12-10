@@ -27,7 +27,7 @@ class BluebotSettings
     public function __construct(
         private readonly LicenseProvider  $licenseProvider,
         private readonly SecretBox        $secretBox,
-        private readonly string           $apiUrl = 'https://ai-cloud.bluebot-it.com',
+        private readonly string           $apiUrl = 'https://cloud.bluebot-it.com',
         private readonly string           $termsUrl = '',
         private readonly string           $privacyUrl = '',
         private readonly ?LoggerInterface $logger = null,

@@ -16,7 +16,7 @@ class AlnvProSearchIndexerContaoAdapterExtension extends Extension
                      'PROSEARCH_PROXY_API_KEY' => '',
                      'PROSEARCH_PROXY_VERIFY_TLS' => 'true',
                      'PROSEARCH_QUEUE_CRON' => 'true',
-                     'BLUEBOT_API_URL' => 'https://ai-cloud.bluebot-it.com',
+                     'BLUEBOT_API_URL' => 'https://cloud.bluebot-it.com',
                      'BLUEBOT_VERIFY_TLS' => 'true',
                      'PROSEARCH_SECRET_KEY' => '',
                  ] as $env => $default) {

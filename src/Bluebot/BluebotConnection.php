@@ -34,7 +34,7 @@ final class BluebotConnection
         $url = (string)preg_replace('~/(v1|api/v1)$~i', '', $url);
 
         if (!filter_var($url, FILTER_VALIDATE_URL) || !\in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)) {
-            throw new \InvalidArgumentException('The bluebot URL must be an absolute http(s) URL, e.g. https://ai-cloud.bluebot-it.com');
+            throw new \InvalidArgumentException('The bluebot URL must be an absolute http(s) URL, e.g. https://cloud.bluebot-it.com');
         }
 
         if (null !== parse_url($url, PHP_URL_USER) || null !== parse_url($url, PHP_URL_QUERY) || null !== parse_url($url, PHP_URL_FRAGMENT)) {
