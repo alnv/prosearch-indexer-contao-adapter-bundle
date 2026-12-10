@@ -12,7 +12,7 @@ final class VectorMath
 {
     /**
      * Keeps the first $dimensions values and normalizes the result to length 1 (allowed for
-     * Matryoshka models such as Qwen3-Embedding; identical to the server side "dimensions" parameter).
+     * Matryoshka embedding models; identical to the server side "dimensions" parameter).
      *
      * @param list<float> $vector
      *

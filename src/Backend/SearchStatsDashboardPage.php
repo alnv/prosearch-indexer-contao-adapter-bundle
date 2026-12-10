@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Backend;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Controller\Backend\SearchStatsController;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Messages;
 use Contao\BackendModule;
 use Contao\BackendUser;
 use Contao\Environment;
@@ -29,7 +30,7 @@ class SearchStatsDashboardPage extends BackendModule
                 'export' => $router->generate('prosearch_search_stats_export'),
             ],
             'logUrl' => BackendUser::getInstance()->hasAccess('stats', 'modules') ? $router->generate('contao_backend', ['do' => 'stats']) : null,
-            'language' => str_starts_with((string)($GLOBALS['TL_LANGUAGE'] ?? 'de'), 'de') ? 'de' : 'en',
+            'language' => Messages::language(),
             'timezone' => date_default_timezone_get(),
             'module' => SearchStatsController::MODULE,
         ];

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Command;
 
-use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingService;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\Exception\InsufficientCreditException;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingCache;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingPricing;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingService;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\Exception\InsufficientCreditException;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\PackageRecommender;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
@@ -25,10 +25,6 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-/**
- * Computes missing embeddings of existing chunks (e.g. after enabling embeddings) and queues the
- * affected documents, so the queue transfers them with vectors. Cached vectors are never paid again.
- */
 #[AsCommand(name: 'prosearch:embeddings:backfill', description: 'Computes missing embeddings of existing chunks and queues the documents for the transfer with vectors.')]
 class EmbeddingBackfillCommand extends Command
 {
@@ -39,7 +35,7 @@ class EmbeddingBackfillCommand extends Command
         private readonly Connection         $connection,
         private readonly EmbeddingSettings  $settings,
         private readonly EmbeddingCache     $cache,
-        private readonly EmbeddingService $embeddingService,
+        private readonly EmbeddingService   $embeddingService,
         private readonly EmbeddingPricing   $pricing,
         private readonly IndicesRepository  $repository,
         private readonly EngineCapabilities $engine,
@@ -144,9 +140,6 @@ class EmbeddingBackfillCommand extends Command
         $io->text(\sprintf('Embedded: %d chunk texts, %s tokens, %s.', $requested, number_format($tokens, 0, ',', '.'), null === $cost ? 'cost unknown' : number_format($cost, 4, ',', '.') . ' ' . $this->pricing->getCurrency()));
     }
 
-    /**
-     * @return array<int, string> active documents with chunks: id => embedding_status
-     */
     private function documents(?int $root, ?int $limit): array
     {
         $sql = 'SELECT id, embedding_status FROM ' . IndicesRepository::TABLE . ' WHERE state=? AND chunk_count>0' . (null !== $root ? ' AND rootId=' . $root : '') . ' ORDER BY id' . (null !== $limit ? ' LIMIT ' . $limit : '');
@@ -154,11 +147,6 @@ class EmbeddingBackfillCommand extends Command
         return array_map('strval', $this->connection->fetchAllKeyValue($sql, [States::ACTIVE]));
     }
 
-    /**
-     * @param list<int> $ids
-     *
-     * @return list<array{text: string, hash: string, token_count: int}>
-     */
     private function missingChunks(array $ids, string $model, int $dimensions): array
     {
         $missing = [];

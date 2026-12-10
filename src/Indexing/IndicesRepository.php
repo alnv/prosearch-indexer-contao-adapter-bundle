@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Indexing;
 
-use Alnv\ProSearchIndexerContaoAdapterBundle\Chunking\Chunk;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Chunking\TextChunker;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Doctrine\DBAL\ArrayParameterType;
@@ -17,9 +16,6 @@ class IndicesRepository
     public const string TABLE = 'tl_indices';
     public const string CHUNK_TABLE = 'tl_indices_chunks';
 
-    /**
-     * Rows per multi-row INSERT of chunks.
-     */
     private const int CHUNK_INSERT_BATCH = 50;
 
     public function __construct(
@@ -34,12 +30,6 @@ class IndicesRepository
         return $this->chunker;
     }
 
-    /**
-     * Stores a captured document if it is new or changed.
-     *
-     * Honours the record settings: "preventIndex" (record is maintained manually) skips the update,
-     * "preventIndexMetadata" keeps title, description and images.
-     */
     public function save(IndexDocument $document): SaveResult
     {
         $urlHash = IndexDocument::urlHash($document->url);
@@ -142,11 +132,6 @@ class IndicesRepository
         });
     }
 
-    /**
-     * Source state of a file document (to skip parsing an unchanged PDF).
-     *
-     * @return array{id: int, source_hash: string, content_hash: string, state: string}|null
-     */
     public function findSourceState(string $url): ?array
     {
         $row = $this->connection->fetchAssociative(
@@ -161,12 +146,6 @@ class IndicesRepository
         return ['id' => (int)$row['id'], 'source_hash' => (string)$row['source_hash'], 'content_hash' => (string)$row['content_hash'], 'state' => (string)$row['state']];
     }
 
-    /**
-     * Marks a document for deletion (the queue removes it from the search index and then locally).
-     * Chunks are removed immediately, they are not needed for the deletion.
-     *
-     * @return bool false if not found or protected by "preventIndex"/"preventIndexMetadata"
-     */
     public function markDeletedByUrl(string $url): bool
     {
         $row = $this->connection->fetchAssociative('SELECT id, settings FROM ' . self::TABLE . ' WHERE url_hash=? AND url=? ORDER BY id LIMIT 1', [IndexDocument::urlHash($url), $url]);
@@ -180,9 +159,6 @@ class IndicesRepository
         return true;
     }
 
-    /**
-     * @param list<int> $ids
-     */
     public function markDeleted(array $ids): int
     {
         if ([] === $ids) {
@@ -202,9 +178,6 @@ class IndicesRepository
         });
     }
 
-    /**
-     * Marks all documents for deletion except manually maintained ones (Contao "clear search index").
-     */
     public function markAllDeleted(): int
     {
         $ids = [];
@@ -224,11 +197,6 @@ class IndicesRepository
         return $count;
     }
 
-    /**
-     * Queues a record again (manual re-index, changed settings in the back end).
-     *
-     * @param list<int> $ids
-     */
     public function requeue(array $ids, bool $resetTarget = false): int
     {
         if ([] === $ids) {
@@ -242,12 +210,6 @@ class IndicesRepository
         );
     }
 
-    /**
-     * Updates text, strong texts and headings edited in the back end (re-chunks the text).
-     *
-     * @param array<string, list<string>> $headings
-     * @param list<string> $strong
-     */
     public function updateContent(int $id, string $text, array $strong, array $headings): void
     {
         $chunks = iterator_to_array($this->chunker->chunk($text), false);
@@ -272,11 +234,6 @@ class IndicesRepository
         });
     }
 
-    /**
-     * @param list<int> $ids
-     *
-     * @return array<int, list<array{text: string, position: int, token_count: int}>> chunks per document ID
-     */
     public function fetchChunks(array $ids): array
     {
         if ([] === $ids) {
@@ -297,14 +254,6 @@ class IndicesRepository
         return $result;
     }
 
-    /**
-     * Chunks around given positions (AI answers): for every document ID the chunks from position − $neighbours
-     * to position + $neighbours of active documents.
-     *
-     * @param array<int, int> $positions document ID => chunk position
-     *
-     * @return array<int, array<int, array{text: string, position: int, token_count: int}>> document ID => position => chunk
-     */
     public function fetchChunkWindows(array $positions, int $neighbours = 0): array
     {
         if ([] === $positions) {
@@ -332,12 +281,6 @@ class IndicesRepository
         return $result;
     }
 
-    /**
-     * Embedding state of transferred documents: '' (no embeddings), "done" or "pending" (sent without
-     * vectors, caught up by EmbeddingRecovery).
-     *
-     * @param array<int, string> $states id => state
-     */
     public function setEmbeddingStatus(array $states): void
     {
         foreach (array_keys(array_flip(array_values($states))) as $state) {
@@ -353,11 +296,6 @@ class IndicesRepository
         }
     }
 
-    /**
-     * Active, transferred documents whose embeddings are missing.
-     *
-     * @return list<int>
-     */
     public function findPendingEmbeddings(int $limit = 500, ?int $rootId = null): array
     {
         return array_map('intval', $this->connection->fetchFirstColumn(
@@ -371,9 +309,6 @@ class IndicesRepository
         return (int)$this->connection->fetchOne('SELECT COUNT(*) FROM ' . self::TABLE . " WHERE embedding_status='pending' AND state=?", [States::ACTIVE]);
     }
 
-    /**
-     * Removes chunks whose document no longer exists (e.g. deleted directly in the database).
-     */
     public function deleteOrphanedChunks(): int
     {
         return $this->connection->executeStatement(
@@ -381,11 +316,6 @@ class IndicesRepository
         );
     }
 
-    /**
-     * Replaces the chunks of a document (call inside a transaction together with the document).
-     *
-     * @param list<Chunk> $chunks
-     */
     public function replaceChunks(Connection $connection, int $id, array $chunks): void
     {
         $connection->executeStatement('DELETE FROM ' . self::CHUNK_TABLE . ' WHERE pid=?', [$id]);
@@ -407,11 +337,6 @@ class IndicesRepository
         }
     }
 
-    /**
-     * Connection::insert() does not quote column names ("groups" is reserved in MySQL 8).
-     *
-     * @param array<string, mixed> $data
-     */
     private function insert(Connection $connection, array $data): int
     {
         $columns = implode(', ', array_map($connection->quoteIdentifier(...), array_keys($data)));
@@ -420,9 +345,6 @@ class IndicesRepository
         return (int)$connection->lastInsertId();
     }
 
-    /**
-     * @param array<string, mixed> $data
-     */
     private function update(Connection $connection, int $id, array $data): void
     {
         $assignments = [];
@@ -437,9 +359,6 @@ class IndicesRepository
         );
     }
 
-    /**
-     * @return list<string>
-     */
     public static function deserialize(mixed $value): array
     {
         if (\is_array($value)) {

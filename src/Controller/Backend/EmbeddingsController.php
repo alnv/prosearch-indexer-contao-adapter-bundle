@@ -32,7 +32,7 @@ class EmbeddingsController extends AbstractController
     private const array CREDENTIAL_ID = ['credentialId' => '[1-9][0-9]*'];
 
     public function __construct(
-        private readonly BluebotAccount          $account,
+        private readonly BluebotAccount            $account,
         private readonly EmbeddingRecovery         $recovery,
         private readonly CsrfTokenManagerInterface $tokenManager,
         private readonly string                    $csrfTokenName,

@@ -35,10 +35,7 @@ class FrontendRequestToken
     {
         return $this->tokenManager->getDefaultTokenValue();
     }
-
-    /**
-     * JSON response with a fresh token, never cached (contains the token and personalized results).
-     */
+    
     public function createResponse(array $data, int $status = JsonResponse::HTTP_OK): JsonResponse
     {
         $data['requestToken'] = $this->getValue();

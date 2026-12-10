@@ -6,16 +6,8 @@ namespace Alnv\ProSearchIndexerContaoAdapterBundle\Chat;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotClient;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotSettings;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\Exception\BluebotException;
 use Psr\Cache\CacheItemPoolInterface;
 
-/**
- * AI answer of a search query based on the chunks of the hybrid search (bluebot AI Cloud, chat key).
- *
- * Answers are cached per query, language and sources (the same query with changed page contents gets a
- * new answer). Errors of bluebot (no credit, rate limit, timeout) are thrown as BluebotException: the
- * search results are shown anyway, the caller just skips the answer.
- */
 class AnswerService
 {
     public function __construct(
@@ -29,15 +21,6 @@ class AnswerService
     {
     }
 
-    /**
-     * @param list<array<string, mixed>>   $hits      visible hits of SearchResultProvider::searchHits()
-     * @param string                       $language  language of the page (answer language)
-     * @param string                       $site      name or host of the website (system prompt)
-     * @param callable(list<array>): void|null $onSources receives the sources before the answer is generated
-     * @param callable(string): void|null  $onDelta   receives the answer text fragment by fragment (streaming)
-     *
-     * @throws BluebotException
-     */
     public function answer(string $query, array $hits, string $language = '', string $site = '', ?callable $onSources = null, ?callable $onDelta = null): Answer
     {
         if (!$this->settings->canAnswer()) {
@@ -118,14 +101,6 @@ class AnswerService
         return new Answer($content, $public, PromptBuilder::citations($content, \count($sources)), '', false, $result['usage'], $result['model'], $result['finish_reason']);
     }
 
-    /**
-     * Holds back the beginning of the stream while it could still be NO_ANSWER, so the visitor never sees
-     * it. Call the returned function with null at the end to flush a held fragment.
-     *
-     * @param callable(string): void $onDelta
-     *
-     * @return \Closure(string|null): void
-     */
     private static function holdNoAnswer(callable $onDelta): \Closure
     {
         $held = '';

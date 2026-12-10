@@ -2,6 +2,7 @@
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Helpers;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Messages;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\Queue\IndexSynchronizer;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\IndicesModel;
@@ -20,7 +21,7 @@ class Backend
         $objIndicesModel = IndicesModel::findByPk($objDataContainer->id);
 
         if (!$objIndicesModel) {
-            Message::addError('Etwas ist schiefgelaufen');
+            Message::addError(Messages::get('documentNotFound'));
             Controller::redirect($strBackUrl);
         }
 
@@ -29,11 +30,11 @@ class Backend
         $objReport = $objContainer->get(IndexSynchronizer::class)->run(ids: [$intId]);
 
         if ($objReport->indexed > 0) {
-            Message::addConfirmation('Das Dokument wurde in den Suchindex übertragen.');
+            Message::addConfirmation(Messages::get('documentTransferred'));
         } elseif ($objReport->deleted > 0) {
-            Message::addConfirmation('Das Dokument war zum Löschen markiert und wurde aus dem Suchindex entfernt.');
+            Message::addConfirmation(Messages::get('documentRemoved'));
         } else {
-            Message::addInfo('Das Dokument ist für die Übertragung vorgemerkt und wird beim nächsten Lauf übertragen.' . ($objReport->errors ? ' Fehler: ' . implode(' | ', $objReport->errors) : ''));
+            Message::addInfo(Messages::get('documentQueued') . ($objReport->errors ? ' ' . Messages::get('errors', implode(' | ', $objReport->errors)) : ''));
         }
 
         Controller::redirect($strBackUrl);

@@ -19,8 +19,8 @@ use Contao\System;
 class SearchResultProvider
 {
     public function __construct(
-        private readonly SearchService     $searchService,
-        private readonly IndexNameResolver $indexNameResolver,
+        private readonly SearchService        $searchService,
+        private readonly IndexNameResolver    $indexNameResolver,
         private readonly ?IndexSchemaResolver $schemaResolver = null,
     )
     {
@@ -89,13 +89,6 @@ class SearchResultProvider
         return $results;
     }
 
-    /**
-     * First page of the visible search hits as returned by SearchService (incl. the best chunk of hybrid
-     * hits) plus "document" (id, title, url), without templates, statistics or psParseSearchResults hooks.
-     * Used by the AI answers.
-     *
-     * @return array{hits: list<array<string, mixed>>, searchMode: string, options: array<string, mixed>, keywords: array<string, mixed>}
-     */
     public function searchHits(array $params): array
     {
         [$keywords, $options] = $this->prepare(['search_after' => ''] + $params);
@@ -123,9 +116,6 @@ class SearchResultProvider
         return ['hits' => $hits, 'searchMode' => (string)($found['searchMode'] ?? '')] + $result;
     }
 
-    /**
-     * Hits of the hybrid search with at least one chunk text.
-     */
     public static function hasChunks(string $searchMode, array $hits): bool
     {
         if (!\in_array($searchMode, [SearchService::SEARCH_HYBRID, SearchService::SEARCH_HYBRID_CACHED], true)) {
@@ -275,10 +265,6 @@ class SearchResultProvider
         return $entity->getResult() ?: [];
     }
 
-    /**
-     * Highlighted fragments of the keyword search; for hits of the vector search without keyword match
-     * the beginning of the best matching chunk (plain text, escaped).
-     */
     public static function highlights(array $hit): array
     {
         $highlights = array_filter((array)($hit['highlight'] ?? []));
@@ -296,10 +282,6 @@ class SearchResultProvider
         return ['chunk' => [StringUtil::specialchars(mb_strimwidth($text, 0, 250, '…'))]];
     }
 
-    /**
-     * Renders the hit template. The display options only change the template data (copy), the hit itself keeps
-     * all fields for the psParseSearchResults hooks and the JSON response.
-     */
     private function addTemplate(string $template, array $hit, ?DisplayOptions $display = null, bool $grouped = false): array
     {
         $objTemplate = new FrontendTemplate($template);

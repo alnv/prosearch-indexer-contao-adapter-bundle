@@ -11,10 +11,6 @@ use Psr\Log\LoggerInterface;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
-/**
- * Net sell prices of the chat model (GET /v1/models of bluebot, cached for a day) for the cost figures of
- * the statistics.
- */
 class ChatPricing
 {
     private const int TTL = 86400;
@@ -32,9 +28,6 @@ class ChatPricing
     {
     }
 
-    /**
-     * @return array{input: float, output: float, currency: string}|null per 1 million tokens
-     */
     public function getPrices(): ?array
     {
         $prices = $this->load();

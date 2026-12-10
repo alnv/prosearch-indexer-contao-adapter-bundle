@@ -9,9 +9,6 @@ use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\RateLimiter\Storage\CacheStorage;
 use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
 
-/**
- * Limits the AI answers per visitor (sliding window per minute). The IP address is only used as hash.
- */
 class AnswerRateLimiter
 {
     private ?RateLimiterFactory $factory = null;

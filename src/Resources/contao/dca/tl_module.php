@@ -1,9 +1,9 @@
 <?php
 
-use Contao\CoreBundle\Util\LocaleUtil;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Categories;
 use Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\FunctionListener;
 use Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\ModuleAiListener;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Categories;
+use Contao\CoreBundle\Util\LocaleUtil;
 use Contao\Environment;
 
 $GLOBALS['TL_DCA']['tl_module']['palettes']['__selector__'][] = 'psAutoCompletionType';

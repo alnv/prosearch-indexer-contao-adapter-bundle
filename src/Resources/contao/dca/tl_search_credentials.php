@@ -1,5 +1,7 @@
 <?php
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Messages;
+
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
 use Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\EmbeddingCredentialsListener;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Signature;
@@ -57,26 +59,26 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
                 $health = $proxy->health();
 
                 if (($health['status'] ?? '') !== 'ok') {
-                    Message::addError(sprintf('ProSearch-Proxy %s ist erreichbar, aber das Such-Backend meldet einen Fehler.', $proxy->getBaseUrl()));
+                    Message::addError(Messages::get('searchServerBackendError', $proxy->getBaseUrl()));
                 } else {
-                    Message::addConfirmation(sprintf('Verbindung zum ProSearch-Proxy %s hergestellt (%s %s).', $proxy->getBaseUrl(), $health['backend']['distribution'] ?? $health['backend']['type'] ?? '', $health['backend']['version'] ?? ''));
+                    Message::addConfirmation(Messages::get('searchServerConnected', $proxy->getBaseUrl(), (string)($health['backend']['distribution'] ?? $health['backend']['type'] ?? ''), (string)($health['backend']['version'] ?? '')));
                 }
 
                 $license = $proxy->getLicenseStatus($licenseProvider->getLicenseIdentifier());
 
                 if (!($license['valid'] ?? false)) {
-                    Message::addError('ProSearch-Proxy: ' . ($license['message'] ?? 'Lizenz ungültig'));
+                    Message::addError(Messages::get('licenseRejected', (string)($license['message'] ?? Messages::get('licenseInvalid'))));
                 }
             } catch (ProxyException $exception) {
-                Message::addError(sprintf('Keine Verbindung zum ProSearch-Proxy %s: %s', $proxy->getBaseUrl(), $exception->getMessage()));
+                Message::addError(Messages::get('searchServerUnreachable', $proxy->getBaseUrl(), $exception->getMessage()));
             }
 
             $engine = $container->get(EngineCapabilities::class)->refresh();
 
             if ('' !== $engine->error) {
-                Message::addError('Suchserver konnte nicht erkannt werden, Chunks werden nicht übertragen: ' . $engine->error);
+                Message::addError(Messages::get('engineUnknown', $engine->error));
             } else {
-                Message::addInfo(sprintf('Suchserver: %s – Chunks (semantische Suche): %s.', $engine->describe(), $engine->supportsChunks ? 'ja' : 'nein (nur OpenSearch 3 oder neuer)'));
+                Message::addInfo(Messages::get('engineDetected', $engine->describe(), Messages::get($engine->supportsChunks ? 'chunksYes' : 'chunksNo')));
             }
         }, [EmbeddingCredentialsListener::class, 'onSubmit']],
         'sql' => [
@@ -202,7 +204,7 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
                 $host = strtolower((string)parse_url($value, PHP_URL_HOST));
 
                 if ('http' === strtolower((string)parse_url($value, PHP_URL_SCHEME)) && !in_array($host, ['localhost', '127.0.0.1', '::1', '[::1]'], true)) {
-                    Message::addInfo('Die ProSearch-Proxy-URL nutzt http: Lizenz und API-Token werden unverschlüsselt übertragen. Im Live-Betrieb https verwenden.');
+                    Message::addInfo(Messages::get('searchServerHttp'));
                 }
 
                 return $value;
@@ -301,11 +303,11 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
                     try {
                         $status = $proxy->getLicenseStatus($license);
                     } catch (ProxyException $exception) {
-                        throw new Exception('The licence for domain ' . $domain . ' could not be validated, the ProSearch proxy ' . $proxy->getBaseUrl() . ' is not reachable: ' . $exception->getMessage());
+                        throw new Exception(Messages::get('licenseUnverifiable', $domain, $proxy->getBaseUrl(), $exception->getMessage()));
                     }
 
                     if (!($status['valid'] ?? false)) {
-                        throw new Exception('Licence for domain ' . $domain . ' is invalid! ' . ($status['message'] ?? 'You can purchase a licence at this address: https://app.sineos.de'));
+                        throw new Exception(Messages::get('licenseInvalidDomain', $domain, (string)($status['message'] ?? Messages::get('licenseBuy'))));
                     }
                 }
 

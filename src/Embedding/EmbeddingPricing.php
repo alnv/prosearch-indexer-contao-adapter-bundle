@@ -27,16 +27,19 @@ class EmbeddingPricing
     )
     {
     }
+
     public function getPricePerMillion(): ?float
     {
         $price = $this->load()['price'] ?? null;
 
         return null === $price ? null : (float)$price;
     }
+
     public function getCurrency(): string
     {
         return (string)($this->load()['currency'] ?? 'EUR');
     }
+
     public function costOf(int $tokens): ?float
     {
         $price = $this->getPricePerMillion();

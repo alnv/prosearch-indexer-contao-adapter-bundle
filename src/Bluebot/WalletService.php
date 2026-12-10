@@ -16,12 +16,12 @@ class WalletService
     private const string LEGACY_WALLET = 'embedding';
 
     public function __construct(
-        private readonly BluebotClient $client,
+        private readonly BluebotClient   $client,
         private readonly ?CacheInterface $cache = null,
-    ) {
+    )
+    {
     }
 
-    /** @return array{wallet: array, notifications: array, packages: array, errors: array} */
     public function overview(BluebotConnection $connection, bool $refresh = false): array
     {
         $errors = [];
@@ -99,9 +99,6 @@ class WalletService
                     continue;
                 }
 
-                // Older Bluebot versions recorded the charged model, not its service; archived months
-                // arrive as monthly totals ("usage_summary") with the model only. Only use it for usage
-                // debits and only if Bluebot publishes the type of that model.
                 $model = $metadata['model'] ?? null;
                 if (\in_array($entry['type'] ?? null, ['usage', 'usage_summary'], true) && \is_string($model) && '' !== $model) {
                     $modelServices ??= $this->modelServices($connection);
@@ -115,7 +112,6 @@ class WalletService
         });
     }
 
-    /** @return array<string, string> model id => "embedding" or "chat" */
     private function modelServices(BluebotConnection $connection): array
     {
         try {

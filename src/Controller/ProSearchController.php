@@ -15,24 +15,24 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionContext;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionResultRenderer;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\FunctionService;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Categories;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\AnswerLogRepository;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\FunctionLogRepository;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Search\DisplayOptions;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\FrontendRequestToken;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\IndexNameResolver;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Search\DisplayOptions;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\SearchPanelRenderer;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\SearchResultProvider;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Search\SearchService;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\AnswerLogRepository;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\FunctionLogRepository;
 use Contao\CoreBundle\Controller\AbstractController;
-use Contao\Input;
 use Contao\CoreBundle\Util\LocaleUtil;
+use Contao\Input;
 use Contao\ModuleModel;
 use Contao\PageModel;
 use Contao\StringUtil;
 use Contao\System;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -44,22 +44,23 @@ class ProSearchController extends AbstractController
     private const string LEGACY_ROUTE_PREFIX = 'elastic-controller.';
 
     public function __construct(
-        private readonly SearchService $searchService,
-        private readonly IndexNameResolver $indexNameResolver,
-        private readonly ?SearchResultProvider $resultProvider = null,
-        private readonly ?SearchPanelRenderer $panelRenderer = null,
-        private readonly ?FrontendRequestToken $requestToken = null,
-        private readonly ?AnswerService $answerService = null,
-        private readonly ?ChatSettings $chatSettings = null,
-        private readonly ?AnswerRateLimiter $answerRateLimiter = null,
-        private readonly ?LoggerInterface $logger = null,
-        private readonly ?AnswerLogRepository $answerLog = null,
-        private readonly ?FunctionService $functionService = null,
+        private readonly SearchService           $searchService,
+        private readonly IndexNameResolver       $indexNameResolver,
+        private readonly ?SearchResultProvider   $resultProvider = null,
+        private readonly ?SearchPanelRenderer    $panelRenderer = null,
+        private readonly ?FrontendRequestToken   $requestToken = null,
+        private readonly ?AnswerService          $answerService = null,
+        private readonly ?ChatSettings           $chatSettings = null,
+        private readonly ?AnswerRateLimiter      $answerRateLimiter = null,
+        private readonly ?LoggerInterface        $logger = null,
+        private readonly ?AnswerLogRepository    $answerLog = null,
+        private readonly ?FunctionService        $functionService = null,
         private readonly ?FunctionResultRenderer $functionRenderer = null,
         #[Autowire(service: 'prosearch.function_rate_limiter')]
-        private readonly ?AnswerRateLimiter $functionRateLimiter = null,
-        private readonly ?FunctionLogRepository $functionLog = null,
-    ) {
+        private readonly ?AnswerRateLimiter      $functionRateLimiter = null,
+        private readonly ?FunctionLogRepository  $functionLog = null,
+    )
+    {
     }
 
     #[Route(path: '/prosearch/search/results', name: 'prosearch-controller.search_results', methods: ['POST'])]
@@ -99,26 +100,21 @@ class ProSearchController extends AbstractController
                 'activeCategories' => \is_array($params['categories']) ? array_values(array_filter($params['categories'], 'is_string')) : [],
                 'categoryOptions' => $params['group'] ? (new Categories())->getTranslatedCategories($params['root']) : [],
                 'onlyCategories' => StringUtil::deserialize($module?->psSearchCategories, true),
-                'headingLevel' => (int) $params['heading'],
-                'loaded' => (int) $params['loaded'],
+                'headingLevel' => (int)$params['heading'],
+                'loaded' => (int)$params['loaded'],
                 'display' => DisplayOptions::fromModule($module),
             ]);
         }
 
         // the front end requests the AI answer separately, so it never delays the results
-        $result['results']['answer'] = ($result['results']['answerable'] ?? false) && ChatSettings::moduleAllows($module ?? ('' !== $params['module'] ? ModuleModel::findByPk($params['module']) : null)) && (bool) $this->chatSettings?->canAnswer();
+        $result['results']['answer'] = ($result['results']['answerable'] ?? false) && ChatSettings::moduleAllows($module ?? ('' !== $params['module'] ? ModuleModel::findByPk($params['module']) : null)) && (bool)$this->chatSettings?->canAnswer();
 
         // data sources (function calling): also requested separately, never on "load more"
-        $result['results']['functions'] = '' === $params['search_after'] && (bool) $this->functionService?->isAvailableFor($module ?? ('' !== $params['module'] ? ModuleModel::findByPk($params['module']) : null));
+        $result['results']['functions'] = '' === $params['search_after'] && (bool)$this->functionService?->isAvailableFor($module ?? ('' !== $params['module'] ? ModuleModel::findByPk($params['module']) : null));
 
         return $this->requestToken()->createResponse($result);
     }
 
-    /**
-     * Data source of a search query (same parameters as the search): the AI decides whether one of the data
-     * sources of the module is needed and with which arguments; the result is returned as rendered section
-     * ("view") or null with a reason.
-     */
     #[Route(path: '/prosearch/search/functions', name: 'prosearch-controller.search_functions', methods: ['POST'])]
     public function getFunctionResults(Request $request): JsonResponse
     {
@@ -142,13 +138,13 @@ class ProSearchController extends AbstractController
 
         $this->applyLanguage($request, $params['root']);
         $root = '' !== $params['root'] ? PageModel::findByPk($params['root']) : null;
-        $language = (string) ($root?->language ?: ($GLOBALS['TL_LANGUAGE'] ?? ''));
+        $language = (string)($root?->language ?: ($GLOBALS['TL_LANGUAGE'] ?? ''));
         $query = html_entity_decode($params['query'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         $started = microtime(true);
-        $result = $this->functionService->run($query, $module, new FunctionContext($query, $language, (int) $params['root'], (int) $params['module']));
+        $result = $this->functionService->run($query, $module, new FunctionContext($query, $language, (int)$params['root'], (int)$params['module']));
         // keyword encoded like the search statistics, arguments only as hash
-        $logId = 'disabled' === $result->reason ? null : $this->functionLog?->log($result, (int) $params['module'], (int) $params['root'], $params['query'], (int) round((microtime(true) - $started) * 1000));
+        $logId = 'disabled' === $result->reason ? null : $this->functionLog?->log($result, (int)$params['module'], (int)$params['root'], $params['query'], (int)round((microtime(true) - $started) * 1000));
 
         if (!$result->hasItems()) {
             return $this->requestToken()->createResponse(['result' => null, 'reason' => $result->reason ?: 'empty']);
@@ -165,9 +161,6 @@ class ProSearchController extends AbstractController
         ]);
     }
 
-    /**
-     * Click on a result link of a data source ("token" from the data-ps-function-log attribute).
-     */
     #[Route(path: '/prosearch/search/functions/click', name: 'prosearch-controller.search_functions_click', methods: ['POST'])]
     public function countFunctionClick(Request $request): JsonResponse
     {
@@ -183,14 +176,6 @@ class ProSearchController extends AbstractController
         return $this->requestToken()->createResponse(['stored' => $stored], $stored ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY);
     }
 
-    /**
-     * AI answer of a search query (same parameters as the search). Runs the search again on the server (the
-     * query vector comes from the cache), so only visible pages are used as sources and no text is taken
-     * from the browser.
-     *
-     * Accept: text/event-stream (or stream=1) streams server-sent events "sources", "delta" (text fragment),
-     * "done" and "none" (no answer, with reason); otherwise the complete answer is returned as JSON.
-     */
     #[Route(path: '/prosearch/search/answer', name: 'prosearch-controller.search_answer', methods: ['POST'])]
     public function getAnswer(Request $request): Response
     {
@@ -215,8 +200,8 @@ class ProSearchController extends AbstractController
 
         $this->applyLanguage($request, $params['root']);
         $root = '' !== $params['root'] ? PageModel::findByPk($params['root']) : null;
-        $language = (string) ($root?->language ?: ($GLOBALS['TL_LANGUAGE'] ?? ''));
-        $site = (string) ($root?->pageTitle ?: ($root?->title ?: $request->getHost()));
+        $language = (string)($root?->language ?: ($GLOBALS['TL_LANGUAGE'] ?? ''));
+        $site = (string)($root?->pageTitle ?: ($root?->title ?: $request->getHost()));
         $query = html_entity_decode($params['query'], ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         $search = $this->resultProvider()->searchHits([
@@ -227,8 +212,8 @@ class ProSearchController extends AbstractController
         ]);
 
         $started = microtime(true);
-        $log = fn (Answer $answer): ?string => $this->logAnswer($answer, $params, $language, $started);
-        $stream = str_contains((string) $request->headers->get('Accept'), 'text/event-stream') || filter_var($this->scalar(Input::post('stream')), FILTER_VALIDATE_BOOLEAN);
+        $log = fn(Answer $answer): ?string => $this->logAnswer($answer, $params, $language, $started);
+        $stream = str_contains((string)$request->headers->get('Accept'), 'text/event-stream') || filter_var($this->scalar(Input::post('stream')), FILTER_VALIDATE_BOOLEAN);
 
         if (!$stream) {
             try {
@@ -271,7 +256,7 @@ class ProSearchController extends AbstractController
                     $search['hits'],
                     $language,
                     $site,
-                    static fn (array $sources) => $send('sources', ['sources' => $sources]),
+                    static fn(array $sources) => $send('sources', ['sources' => $sources]),
                     static function (string $text) use ($send): void {
                         if (connection_aborted()) {
                             throw new ClientAbortedException();
@@ -303,10 +288,6 @@ class ProSearchController extends AbstractController
         return $response;
     }
 
-    /**
-     * Thumbs up (1), down (-1) or withdrawn (0) for an AI answer; "feedback" is the signed token of the
-     * "done" event.
-     */
     #[Route(path: '/prosearch/search/answer/feedback', name: 'prosearch-controller.search_answer_feedback', methods: ['POST'])]
     public function rateAnswer(Request $request): JsonResponse
     {
@@ -350,13 +331,13 @@ class ProSearchController extends AbstractController
      */
     protected function getOptionsByModuleAndRootId($strModuleId, $strRootPageId = null): array
     {
-        return $this->resultProvider()->getOptions((string) $strModuleId, (string) $strRootPageId);
+        return $this->resultProvider()->getOptions((string)$strModuleId, (string)$strRootPageId);
     }
 
     private function getParams(Request $request): array
     {
         // JSON bodies (fetch() in custom templates of ProSearch < 4) are mapped to POST values
-        if (!$request->request->count() && str_contains((string) $request->headers->get('Content-Type'), 'json')) {
+        if (!$request->request->count() && str_contains((string)$request->headers->get('Content-Type'), 'json')) {
             $json = json_decode($request->getContent(), true);
 
             if (\is_array($json)) {
@@ -412,14 +393,11 @@ class ProSearchController extends AbstractController
 
     private function deprecateLegacyRoute(Request $request, string $path): void
     {
-        if (str_starts_with((string) $request->attributes->get('_route'), self::LEGACY_ROUTE_PREFIX)) {
+        if (str_starts_with((string)$request->attributes->get('_route'), self::LEGACY_ROUTE_PREFIX)) {
             \trigger_deprecation('alnv/prosearch-indexer-contao-adapter-bundle', '4.0', 'The route "%s" is deprecated and will be removed in 5.0, use "%s" instead.', $request->getPathInfo(), $path);
         }
     }
 
-    /**
-     * Statistics row of a requested answer (not for disabled answers); returns the feedback token of an answer.
-     */
     private function logAnswer(Answer $answer, array $params, string $language, float $started): ?string
     {
         if (null === $this->answerLog || 'disabled' === $answer->reason) {
@@ -427,8 +405,8 @@ class ProSearchController extends AbstractController
         }
 
         $id = $this->answerLog->log([
-            'module' => (int) $params['module'],
-            'root' => (int) $params['root'],
+            'module' => (int)$params['module'],
+            'root' => (int)$params['root'],
             // encoded like the keywords of the search statistics
             'keyword' => $params['query'],
             'language' => $language,
@@ -439,15 +417,12 @@ class ProSearchController extends AbstractController
             'prompt_tokens' => $answer->usage['prompt_tokens'] ?? 0,
             'completion_tokens' => $answer->usage['completion_tokens'] ?? 0,
             'model' => $answer->model,
-            'duration' => (int) round((microtime(true) - $started) * 1000),
+            'duration' => (int)round((microtime(true) - $started) * 1000),
         ]);
 
         return null !== $id && $answer->hasAnswer() ? $this->answerLog->feedbackToken($id) : null;
     }
 
-    /**
-     * Reason of a skipped answer for the front end; the details only go to the log.
-     */
     private function errorReason(BluebotException $e): string
     {
         $reason = match (true) {
@@ -468,7 +443,7 @@ class ProSearchController extends AbstractController
 
     private function scalar(mixed $value): string
     {
-        return \is_scalar($value) ? (string) $value : '';
+        return \is_scalar($value) ? (string)$value : '';
     }
 
     private function sanitizeId(string $id): string

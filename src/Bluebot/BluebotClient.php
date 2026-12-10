@@ -61,13 +61,6 @@ class BluebotClient
         ];
     }
 
-    /**
-     * OpenAI-compatible chat completion (scope inference:text), complete response.
-     *
-     * @param array<string, mixed> $payload model, messages, max_tokens …
-     *
-     * @return array{content: string, tool_calls: list<array<string, mixed>>, finish_reason: string, usage: array{prompt_tokens: int, completion_tokens: int, total_tokens: int}, credits_remaining: string|null, model: string}
-     */
     public function chatCompletions(BluebotConnection $connection, array $payload, ?float $timeout = null): array
     {
         $payload['stream'] = false;
@@ -91,16 +84,6 @@ class BluebotClient
         ];
     }
 
-    /**
-     * Streamed chat completion (server-sent events): $onDelta receives every text fragment of the answer
-     * as soon as it arrives (reasoning fragments of reasoning models are skipped). Errors before the first
-     * byte throw the same exceptions as chatCompletions(), a broken stream throws UnavailableException.
-     *
-     * @param array<string, mixed>   $payload
-     * @param callable(string): void $onDelta
-     *
-     * @return array{content: string, finish_reason: string, usage: array{prompt_tokens: int, completion_tokens: int, total_tokens: int}, credits_remaining: string|null, model: string}
-     */
     public function streamChatCompletions(BluebotConnection $connection, array $payload, callable $onDelta, ?float $timeout = null): array
     {
         $payload['stream'] = true;
@@ -254,17 +237,11 @@ class BluebotClient
         return $this->post($connection->withApiKey(''), 'api/v1/register/resend', ['email' => $email]);
     }
 
-    /**
-     * Sends a recovery code to the e-mail address of an existing account (answers 202 for any address).
-     */
     public function recover(BluebotConnection $connection, string $email): array
     {
         return $this->post($connection->withApiKey(''), 'api/v1/recover', ['email' => $email]);
     }
 
-    /**
-     * Exchanges the recovery code for an additional API key of the account; existing keys stay valid.
-     */
     public function confirmRecover(BluebotConnection $connection, #[\SensitiveParameter] string $token, string $name = ''): array
     {
         return $this->post($connection->withApiKey(''), 'api/v1/recover/confirm', ['token' => $token] + ('' !== $name ? ['name' => $name] : []));
@@ -325,11 +302,6 @@ class BluebotClient
         throw $this->createException($status, $data, (int)($responseHeaders['retry-after'][0] ?? 0));
     }
 
-    /**
-     * @param array<string, mixed> $result
-     *
-     * @return bool the stream ended ([DONE])
-     */
     private function readEvent(string $event, array &$result, callable $onDelta): bool
     {
         $data = '';
@@ -381,9 +353,6 @@ class BluebotClient
         return false;
     }
 
-    /**
-     * @return array{prompt_tokens: int, completion_tokens: int, total_tokens: int}
-     */
     private static function tokenUsage(mixed $usage): array
     {
         $usage = \is_array($usage) ? $usage : [];

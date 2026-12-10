@@ -11,12 +11,6 @@ use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\System;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
-/**
- * Back end module "prosearchwallet": wallet (credit, top-ups, invoices) of the active licence.
- *
- * The wallet endpoints of EmbeddingsController require access to both the embeddings and the
- * credentials module and only accept the id of the active licence row, so the page applies the same rules.
- */
 final class WalletPage extends BackendModule
 {
     protected $strTemplate = 'be_ps_embeddings';
@@ -33,8 +27,7 @@ final class WalletPage extends BackendModule
 
         if (null === $id) {
             $this->Template->setData([
-                'error' => $GLOBALS['TL_LANG']['MSC']['prosearchWalletNoLicence']
-                    ?? ('de' === $this->language() ? 'Es ist keine aktive Lizenz hinterlegt. Bitte zuerst die Zugangsdaten als Lizenz speichern.' : 'There is no active licence. Please save the credentials as a licence first.'),
+                'error' => $GLOBALS['TL_LANG']['MSC']['prosearchWalletNoLicence'] ?? 'There is no active license. Please save the credentials as a license first.',
                 'credentialsUrl' => $credentialsUrl,
             ]);
 
@@ -63,8 +56,4 @@ final class WalletPage extends BackendModule
         return (int)$credentials['id'];
     }
 
-    private function language(): string
-    {
-        return str_starts_with((string)($GLOBALS['TL_LANGUAGE'] ?? 'en'), 'de') ? 'de' : 'en';
-    }
 }

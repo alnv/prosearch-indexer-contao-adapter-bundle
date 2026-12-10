@@ -8,20 +8,8 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\LicenseProvider;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Security\SecretBox;
 use Psr\Log\LoggerInterface;
 
-/**
- * Access to bluebot AI Cloud (the cloud/proxy for chat AI and embeddings): API URL and the encrypted API keys
- * from the back end "Zugangsdaten" (tl_search_credentials) over the bundle configuration, plus the legal URLs
- * shown at the registration.
- *
- * Keys of the same account: the indexing key (indexing, billing, key management), a separate search key, so
- * that a running indexing never uses up the rate limit of the front end search, and an optional chat key
- * (scope inference:text) for the AI answers of the search.
- */
 class BluebotSettings
 {
-    /**
-     * @var array<string, true> fields whose decryption error was logged
-     */
     private array $reported = [];
 
     public function __construct(
@@ -35,9 +23,6 @@ class BluebotSettings
     {
     }
 
-    /**
-     * URL entered in the back end, otherwise the configured default.
-     */
     public function getApiUrl(): string
     {
         $url = trim((string)($this->credentials()['bluebotUrl'] ?? ''));
@@ -54,25 +39,16 @@ class BluebotSettings
         return $this->apiUrl;
     }
 
-    /**
-     * Key for indexing and billing (scopes inference:embedding, billing:read, optionally billing:write, keys:manage).
-     */
     public function getIndexingKey(): string
     {
         return $this->decrypt('bluebotApiKey');
     }
 
-    /**
-     * Key for the front end search (scope inference:embedding).
-     */
     public function getSearchKey(): string
     {
         return $this->decrypt('bluebotSearchApiKey');
     }
 
-    /**
-     * Key for the AI answers of the front end search (scope inference:text).
-     */
     public function getChatKey(): string
     {
         return $this->decrypt('bluebotChatApiKey');
@@ -88,9 +64,6 @@ class BluebotSettings
         return '' !== $this->getIndexingKey();
     }
 
-    /**
-     * An own search key exists and differs from the indexing key.
-     */
     public function hasSeparateSearchKey(): bool
     {
         $searchKey = $this->getSearchKey();
@@ -98,9 +71,6 @@ class BluebotSettings
         return '' !== $searchKey && $searchKey !== $this->getIndexingKey();
     }
 
-    /**
-     * A key is stored but can not be decrypted (secret changed).
-     */
     public function hasUnreadableKey(): bool
     {
         foreach (['bluebotApiKey', 'bluebotSearchApiKey', 'bluebotChatApiKey'] as $field) {
@@ -144,9 +114,6 @@ class BluebotSettings
         return new BluebotConnection($this->getApiUrl(), $this->getChatKey());
     }
 
-    /**
-     * Without API key: registration, verification and account recovery.
-     */
     public function anonymousConnection(): BluebotConnection
     {
         return new BluebotConnection($this->getApiUrl());
@@ -186,9 +153,6 @@ class BluebotSettings
         return $plain;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private function credentials(): array
     {
         try {

@@ -1,5 +1,8 @@
 <?php
 
 $GLOBALS['TL_LANG']['tl_user_group']['prosearch_legend'] = 'ProSearch';
-$GLOBALS['TL_LANG']['tl_user_group']['prosearch_embeddings'] = ['Wallet (bluebot AI Cloud)', 'Additional Wallet rights. Viewing the Wallet requires access to both Search credentials and Embeddings.'];
-$GLOBALS['TL_LANG']['tl_user_group']['prosearch_embeddings_options'] = ['buy' => 'Buy credit', 'manage' => 'Manage Wallet (create account, search key, notifications)'];
+$GLOBALS['TL_LANG']['tl_user_group']['prosearch_embeddings'] = ['Credit (AI cloud)', 'Additional rights for the credit. Viewing it requires access to the modules “Credentials” and “Semantic search”.'];
+$GLOBALS['TL_LANG']['tl_user_group']['prosearch_embeddings_options'] = [
+    'buy' => 'Buy credit',
+    'manage' => 'Manage account (create account, API keys, notifications)',
+];

@@ -2,15 +2,18 @@
 <?php if (!empty($this->error)): ?>
     <div class="tl_message"><p class="tl_error"><?= $escape((string)$this->error) ?></p></div>
     <?php if (!empty($this->credentialsUrl)): ?>
-        <p class="tl_box"><a href="<?= $escape((string)$this->credentialsUrl) ?>"><?= $escape($GLOBALS['TL_LANG']['MOD']['searchcredentials'][0] ?? 'searchcredentials') ?></a></p>
+        <p class="tl_box">
+            <a href="<?= $escape((string)$this->credentialsUrl) ?>"><?= $escape($GLOBALS['TL_LANG']['MOD']['searchcredentials'][0] ?? 'searchcredentials') ?></a>
+        </p>
     <?php endif; ?>
 <?php else: ?>
-<link rel="stylesheet" href="<?= $escape($this->moduleCss) ?>">
-<div class="ps-emb" data-ps-embeddings="<?= $escape(json_encode($this->config, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)) ?>">
-    <noscript><p class="tl_error"><?= $escape($this->noscript) ?></p></noscript>
-</div>
-<?php if ($this->chartJs): ?>
-    <script src="<?= $escape($this->chartJs) ?>" defer></script>
-<?php endif; ?>
-<script src="<?= $escape($this->moduleJs) ?>" defer></script>
+    <link rel="stylesheet" href="<?= $escape($this->moduleCss) ?>">
+    <div class="ps-emb"
+         data-ps-embeddings="<?= $escape(json_encode($this->config, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)) ?>">
+        <noscript><p class="tl_error"><?= $escape($this->noscript) ?></p></noscript>
+    </div>
+    <?php if ($this->chartJs): ?>
+        <script src="<?= $escape($this->chartJs) ?>" defer></script>
+    <?php endif; ?>
+    <script src="<?= $escape($this->moduleJs) ?>" defer></script>
 <?php endif; ?>

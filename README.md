@@ -221,8 +221,8 @@ außerhalb des Schemas werden verworfen; private und reservierte Adressen sind g
 Anfrage festgehalten, Weiterleitungen werden nicht verfolgt; Ergebnisse werden als Text ausgegeben, Links nur
 http(s) oder Pfade der eigenen Website; der API-Schlüssel liegt verschlüsselt in der Datenbank.
 
-**Kosten und Tempo:** Die Entscheidung dauert 1–2 s und kostet rund 0,01 Cent (gpt-oss-120b, `tool_choice:
-required` mit der Zusatzfunktion `no_api_needed`); gleiche Anfragen werden pro Tag gecacht, API-Ergebnisse pro
+**Kosten und Tempo:** Die Entscheidung dauert 1–2 s und kostet rund 0,01 Cent (`tool_choice: required` mit der
+Zusatzfunktion `no_api_needed`); gleiche Anfragen werden pro Tag gecacht, API-Ergebnisse pro
 Datenquelle (Cache-Dauer im Backend).
 
 **Eigene PHP-Datenquellen** (z. B. Catalog-Manager, Kalender, interne Dienste): `Functions\SearchFunctionInterface`

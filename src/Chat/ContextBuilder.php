@@ -6,13 +6,6 @@ namespace Alnv\ProSearchIndexerContaoAdapterBundle\Chat;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 
-/**
- * Sources of an AI answer: the best chunk of the top hits of the hybrid search, extended by the
- * neighbouring chunks from tl_indices_chunks while the token budget allows it.
- *
- * Pass 1 takes the best chunk of every hit (by rank), pass 2 adds the neighbours of the hits in rank order,
- * so that more documents are preferred over more context of a single one.
- */
 class ContextBuilder
 {
     public function __construct(
@@ -22,11 +15,6 @@ class ContextBuilder
     {
     }
 
-    /**
-     * @param list<array<string, mixed>> $hits visible hits of SearchResultProvider::searchHits()
-     *
-     * @return list<array{number: int, id: string, title: string, url: string, text: string}>
-     */
     public function build(array $hits): array
     {
         $candidates = [];
@@ -128,9 +116,6 @@ class ContextBuilder
         return $sources;
     }
 
-    /**
-     * @param array{text: string, token_count?: int} $chunk
-     */
     private static function tokens(array $chunk): int
     {
         // token_count of the built-in tokenizer; otherwise ~4 characters per token

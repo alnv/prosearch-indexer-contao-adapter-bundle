@@ -60,7 +60,7 @@ class ChatSettings
     }
 
     /**
-     * Maximum completion tokens incl. the reasoning tokens of reasoning models (gpt-oss).
+     * Maximum completion tokens incl. the reasoning tokens of reasoning models.
      */
     public function getMaxTokens(): int
     {

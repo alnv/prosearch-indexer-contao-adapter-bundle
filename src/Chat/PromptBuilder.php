@@ -4,15 +4,8 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Chat;
 
-/**
- * Messages of an AI answer. The page contents go into the user message as clearly delimited data and
- * never into the system prompt, so instructions inside a page are not followed (prompt injection).
- */
 class PromptBuilder
 {
-    /**
-     * The model answers exactly this if the sources do not answer the query.
-     */
     public const string NO_ANSWER = 'NO_ANSWER';
 
     /**
@@ -49,11 +42,6 @@ class PromptBuilder
         return [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]];
     }
 
-    /**
-     * Numbers of the cited sources ([1], [2][3], [1, 2]; some models write 【1】, ［1］ or 【1†L4-L9】) that exist.
-     *
-     * @return list<int>
-     */
     public static function citations(string $answer, int $sources): array
     {
         preg_match_all('/[\[【［]\s*(\d+(?:†[^\]】］,，、\n]*)?(?:\s*[,，、]\s*\d+(?:†[^\]】］,，、\n]*)?)*)\s*[\]】］]/u', $answer, $matches);
@@ -85,9 +73,6 @@ class PromptBuilder
         return '' !== $name && $name !== $language ? $name : 'the language with the code "' . $language . '"';
     }
 
-    /**
-     * Removes the source delimiters and control characters from page texts and the query.
-     */
     private static function clean(string $text): string
     {
         $text = (string)preg_replace('/<\/?\s*source\b[^>]*>/iu', ' ', $text);

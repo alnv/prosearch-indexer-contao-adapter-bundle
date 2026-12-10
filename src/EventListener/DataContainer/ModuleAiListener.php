@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Messages;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotAccount;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotSettings;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\Exception\BluebotException;
@@ -69,7 +70,7 @@ class ModuleAiListener
         }
 
         if (!$this->embeddings->canSearch()) {
-            Message::addInfo('Semantische Suche: Die Embeddings sind unter „Zugangsdaten“ noch nicht vollständig eingerichtet (Häkchen, bluebot-Keys für Indexierung und Suche). Bis dahin sucht das Modul nur im Volltext.');
+            Message::addInfo(Messages::get('semanticNotReady'));
         }
 
         if ('1' !== (string)($record->psAiAnswer ?? '') || $this->bluebot->hasChatKey() || !$this->bluebot->hasIndexingKey()) {
@@ -77,16 +78,16 @@ class ModuleAiListener
         }
 
         if (null === $this->account) {
-            Message::addError('KI-Antwort: Unter „Zugangsdaten“ fehlt der bluebot-API-Key für die KI-Antwort (Scope inference:text).');
+            Message::addError(Messages::get('chatKeyMissing'));
 
             return;
         }
 
         try {
             $this->account->createChatKey((string)Environment::get('host'));
-            Message::addConfirmation('KI-Antwort: Der bluebot-API-Key für die KI-Antworten (Scope inference:text) wurde erzeugt und verschlüsselt in den Zugangsdaten gespeichert.');
+            Message::addConfirmation(Messages::get('chatKeyCreated'));
         } catch (BluebotException|\RuntimeException $e) {
-            Message::addError('KI-Antwort: Der API-Key konnte nicht erzeugt werden (Berechtigung keys:manage des Indexierungs-Keys nötig). Bitte unter „Zugangsdaten“ einen Key mit Scope inference:text eintragen. ' . $e->getMessage());
+            Message::addError(Messages::get('chatKeyFailed', $e->getMessage()));
         }
     }
 }

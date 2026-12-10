@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Messages;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndexDocument;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
@@ -92,7 +93,7 @@ class IndicesListener
 
         if (States::DELETE === $row['state']) {
             $this->repository->markDeleted([$id]);
-            Message::addInfo('Der Eintrag wird beim nächsten Lauf der Übertragung aus dem Suchindex entfernt.');
+            Message::addInfo(Messages::get('indexEntryRemovedSoon'));
 
             return;
         }
@@ -113,7 +114,7 @@ class IndicesListener
         }
 
         $this->repository->requeue([$id]);
-        Message::addInfo('Die Änderungen werden beim nächsten Lauf der Übertragung (spätestens in einer Minute) in den Suchindex übernommen.');
+        Message::addInfo(Messages::get('indexChangesQueued'));
     }
 
     public function onDelete(DataContainer $dc): void
@@ -127,7 +128,7 @@ class IndicesListener
         }
 
         $status = $this->connection->fetchOne('SELECT sync_error FROM ' . IndicesRepository::TABLE . ' WHERE id=?', [(int)$dc->id]);
-        Message::addError(\sprintf('Der Eintrag %d konnte noch nicht aus dem Suchindex entfernt werden%s. Er ist zum Löschen vorgemerkt und wird automatisch entfernt, sobald der ProSearch-Proxy erreichbar ist.', (int)$dc->id, $status ? ' (' . $status . ')' : ''));
+        Message::addError(Messages::get('indexRemoveFailed', (int)$dc->id, $status ? ' (' . $status . ')' : ''));
 
         Controller::redirect(System::getReferer());
     }
@@ -162,7 +163,7 @@ class IndicesListener
 
         // transferred without vectors (credit used up, bluebot not reachable): caught up automatically
         if ('pending' === ($row['embedding_status'] ?? '')) {
-            $pending = StringUtil::specialchars((string)($GLOBALS['TL_LANG']['tl_indices']['embedding_states']['pending'] ?? 'Embeddings ausstehend'));
+            $pending = StringUtil::specialchars((string)($GLOBALS['TL_LANG']['tl_indices']['embedding_states']['pending'] ?? 'Vectors pending'));
             $args[$column] .= ' <span class="tl_gray" title="' . $pending . '">(' . $pending . ')</span>';
         }
 
@@ -171,10 +172,12 @@ class IndicesListener
 
     public static function syncLabel(string $status): string
     {
-        return match ($status) {
-            SyncStatus::DONE => 'übertragen',
-            SyncStatus::FAILED => 'fehlgeschlagen',
-            default => 'ausstehend',
+        $labels = (array)($GLOBALS['TL_LANG']['tl_indices']['sync_states'] ?? []);
+
+        return (string)match ($status) {
+            SyncStatus::DONE => $labels['done'] ?? 'transferred',
+            SyncStatus::FAILED => $labels['failed'] ?? 'failed',
+            default => $labels['pending'] ?? 'pending',
         };
     }
 

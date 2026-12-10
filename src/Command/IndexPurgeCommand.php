@@ -29,8 +29,7 @@ class IndexPurgeCommand extends Command
     {
         $this
             ->addOption('force', null, InputOption::VALUE_NONE, 'Really delete (without it only shows what would be deleted)')
-            ->addOption('local-only', null, InputOption::VALUE_NONE, 'Only reset the local data, do not touch the search engine (e.g. the cluster no longer exists)')
-        ;
+            ->addOption('local-only', null, InputOption::VALUE_NONE, 'Only reset the local data, do not touch the search engine (e.g. the cluster no longer exists)');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -38,7 +37,7 @@ class IndexPurgeCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $this->framework->initialize();
 
-        $localOnly = (bool) $input->getOption('local-only');
+        $localOnly = (bool)$input->getOption('local-only');
         $counts = $this->purge->countLocal();
         $indices = $localOnly ? [] : array_keys($this->purge->getIndices());
 
@@ -46,7 +45,7 @@ class IndexPurgeCommand extends Command
             ['Indices' => $localOnly ? 'not touched (--local-only)' : (implode(', ', $indices) ?: '-')],
             ['Documents (tl_indices)' => $counts['documents']],
             ['Chunks (tl_indices_chunks)' => $counts['chunks']],
-            ['Categories (tl_ps_categories)' => $counts['categories'].' kept, set to inactive until the next indexing'],
+            ['Categories (tl_ps_categories)' => $counts['categories'] . ' kept, set to inactive until the next indexing'],
             ['Kept' => 'search statistics, synonyms, credentials, category labels/translations'],
         );
 
@@ -68,7 +67,7 @@ class IndexPurgeCommand extends Command
             $io->warning($warning);
         }
 
-        $io->success($report->summary().'. Re-index with the crawler (contao:crawl) to fill the index again.');
+        $io->success($report->summary() . '. Re-index with the crawler (contao:crawl) to fill the index again.');
 
         return Command::SUCCESS;
     }

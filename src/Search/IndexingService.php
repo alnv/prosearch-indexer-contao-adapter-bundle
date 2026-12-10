@@ -33,14 +33,14 @@ class IndexingService
     private array $vectorIndices = [];
 
     public function __construct(
-        private readonly ProxyClient       $proxy,
-        private readonly LicenseProvider   $licenseProvider,
-        private readonly IndexNameResolver $indexNames,
-        private readonly MappingFactory    $mappingFactory,
-        private readonly DocumentFactory   $documentFactory,
-        private readonly ?LoggerInterface  $contaoLogger = null,
-        private readonly int               $maxRateLimitWait = 15,
-        private readonly ?IndexSchemaResolver $schemaResolver = null,
+        private readonly ProxyClient           $proxy,
+        private readonly LicenseProvider       $licenseProvider,
+        private readonly IndexNameResolver     $indexNames,
+        private readonly MappingFactory        $mappingFactory,
+        private readonly DocumentFactory       $documentFactory,
+        private readonly ?LoggerInterface      $contaoLogger = null,
+        private readonly int                   $maxRateLimitWait = 15,
+        private readonly ?IndexSchemaResolver  $schemaResolver = null,
         private readonly ?IndexVectorInspector $vectorInspector = null,
     )
     {
@@ -118,12 +118,6 @@ class IndexingService
         $this->ensuredIndices[$index] = true;
     }
 
-    /**
-     * Creates the index or completes its mapping. Returns whether chunks can be transferred; with
-     * $embedding (model + dimensions) the vector field is created/added as well, see {@see hasVectors()}.
-     *
-     * @param array{model: string, dimensions: int, space_type?: string}|null $embedding
-     */
     public function ensureIndex(string $license, string $index, array $options, bool $chunks, bool $vectors = false, ?array $embedding = null): bool
     {
         $embedding = $chunks && $vectors ? $embedding : null;
@@ -162,21 +156,11 @@ class IndexingService
         return $this->preparedIndices[$key] = $ready;
     }
 
-    /**
-     * The index has a vector field matching the embedding configuration (after {@see ensureIndex()}).
-     */
     public function hasVectors(string $index): bool
     {
         return $this->vectorIndices[$index] ?? false;
     }
 
-    /**
-     * Adds the vector field to an existing index with nested chunks (possible if the index was created
-     * with index.knn = true, i.e. on a k-NN cluster by ProSearch 4). A field with other dimensions or
-     * another model can not be changed: the index has to be rebuilt.
-     *
-     * @param array{model: string, dimensions: int, space_type?: string} $embedding
-     */
     private function addVectorMapping(string $license, string $index, array $embedding): bool
     {
         $mapping = $this->proxy->getMapping($license, $index);
@@ -219,9 +203,6 @@ class IndexingService
         return true;
     }
 
-    /**
-     * @param array<string, mixed> $properties target properties of the Contao mapping
-     */
     private function addChunkMapping(string $license, string $index, array $properties): bool
     {
         $existing = (array)($this->proxy->getMapping($license, $index)['properties'] ?? []);

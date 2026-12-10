@@ -29,23 +29,23 @@ class BluebotAccount
     public const array PERIODS = ['7d', '30d', 'month', '12m'];
 
     public function __construct(
-        private readonly EmbeddingSettings  $settings,
-        private readonly BluebotSettings    $bluebot,
-        private readonly BluebotClient      $client,
-        private readonly WalletService      $wallet,
-        private readonly EmbeddingCache     $embeddingCache,
-        private readonly EmbeddingPricing   $pricing,
-        private readonly PackageRecommender $recommender,
-        private readonly EmbeddingRecovery  $recovery,
-        private readonly EmbeddingBlocker   $blocker,
-        private readonly IndicesRepository  $indices,
-        private readonly LicenseProvider    $licenseProvider,
-        private readonly SecretBox          $secretBox,
-        private readonly Connection         $connection,
-        private readonly ?CacheInterface    $cache = null,
+        private readonly EmbeddingSettings    $settings,
+        private readonly BluebotSettings      $bluebot,
+        private readonly BluebotClient        $client,
+        private readonly WalletService        $wallet,
+        private readonly EmbeddingCache       $embeddingCache,
+        private readonly EmbeddingPricing     $pricing,
+        private readonly PackageRecommender   $recommender,
+        private readonly EmbeddingRecovery    $recovery,
+        private readonly EmbeddingBlocker     $blocker,
+        private readonly IndicesRepository    $indices,
+        private readonly LicenseProvider      $licenseProvider,
+        private readonly SecretBox            $secretBox,
+        private readonly Connection           $connection,
+        private readonly ?CacheInterface      $cache = null,
         private readonly ?AnswerLogRepository $answerLog = null,
-        private readonly ?ChatPricing       $chatPricing = null,
-        private readonly ?ChatSettings      $chatSettings = null,
+        private readonly ?ChatPricing         $chatPricing = null,
+        private readonly ?ChatSettings        $chatSettings = null,
     )
     {
     }
@@ -90,7 +90,7 @@ class BluebotAccount
 
         return $data;
     }
-    
+
     public function usage(string $period, bool $refresh = false): array
     {
         if (!\in_array($period, self::PERIODS, true)) {
@@ -205,9 +205,6 @@ class BluebotAccount
         return $this->wallet->createTopup($this->bluebot->indexingConnection(), $packageId, $idempotencyKey);
     }
 
-    /**
-     * Status of a top-up; after "completed" the credit is refreshed and pending embeddings are queued again.
-     */
     public function topupStatus(string $id): array
     {
         $topup = $this->wallet->topupStatus($this->bluebot->indexingConnection(), $id);
@@ -238,12 +235,6 @@ class BluebotAccount
         return $this->wallet->resendVerification($this->bluebot->anonymousConnection(), $email);
     }
 
-    /**
-     * Verifies the registration code, stores the returned key (indexing/billing) encrypted, creates the
-     * separate search key (scope inference:embedding) and enables embeddings.
-     *
-     * @return array{customer: array<string, mixed>, search_key: bool, message: string}
-     */
     public function verify(#[\SensitiveParameter] string $token, string $host = ''): array
     {
         $result = $this->wallet->verify($this->bluebot->anonymousConnection(), $token);
@@ -251,20 +242,11 @@ class BluebotAccount
         return ['customer' => (array)($result['customer'] ?? [])] + $this->connectKey((array)($result['api_key'] ?? []), $host);
     }
 
-    /**
-     * Existing account: bluebot sends a recovery code to the e-mail address.
-     */
     public function recover(string $email): array
     {
         return $this->wallet->recover($this->bluebot->anonymousConnection(), $email);
     }
 
-    /**
-     * Exchanges the recovery code for a new API key of the existing account and stores it like after a
-     * registration (encrypted indexing key, separate search key, embeddings enabled).
-     *
-     * @return array{search_key: bool, message: string}
-     */
     public function confirmRecover(#[\SensitiveParameter] string $token, string $host = ''): array
     {
         $name = 'ProSearch' . ('' !== $host ? ' (' . mb_substr($host, 0, 80) . ')' : '');
@@ -273,11 +255,6 @@ class BluebotAccount
         return $this->connectKey((array)($result['api_key'] ?? []), $host);
     }
 
-    /**
-     * @param array<string, mixed> $apiKey
-     *
-     * @return array{search_key: bool, message: string}
-     */
     private function connectKey(#[\SensitiveParameter] array $apiKey, string $host): array
     {
         $plain = (string)($apiKey['key'] ?? '');
@@ -298,25 +275,16 @@ class BluebotAccount
         return ['search_key' => '' !== $this->bluebot->getSearchKey(), 'message' => $message];
     }
 
-    /**
-     * Creates the key of the front end search with the indexing key (scope keys:manage).
-     */
     public function createSearchKey(string $host = ''): void
     {
         $this->createKey('bluebotSearchApiKey', 'ProSearch Suche', ['inference:embedding'], $host);
     }
 
-    /**
-     * Creates the key of the AI answers with the indexing key (scope keys:manage).
-     */
     public function createChatKey(string $host = ''): void
     {
         $this->createKey('bluebotChatApiKey', 'ProSearch KI-Antwort', ['inference:text'], $host);
     }
 
-    /**
-     * @param list<string> $scopes
-     */
     private function createKey(string $field, string $name, array $scopes, string $host): void
     {
         $key = $this->client->createKey($this->bluebot->indexingConnection(), $name . ('' !== $host ? ' (' . mb_substr($host, 0, 80) . ')' : ''), $scopes);
@@ -329,12 +297,6 @@ class BluebotAccount
         $this->storeKeys([$field => $this->secretBox->encrypt($plain), $field . 'Id' => (string)($key['id'] ?? '')]);
     }
 
-    /**
-     * Ids of the stored keys at bluebot (for the usage split); resolved by key prefix if unknown
-     * (needs scope keys:manage).
-     *
-     * @return array{indexing: string, search: string}
-     */
     public function keyIds(bool $resolve = true): array
     {
         $ids = ['indexing' => $this->bluebot->getIndexingKeyId(), 'search' => $this->bluebot->getSearchKeyId()];
@@ -392,11 +354,6 @@ class BluebotAccount
         return $stats;
     }
 
-    /**
-     * Searches of the last 30 days (scaled if the log is younger) and the query cache hit rate.
-     *
-     * @return array<string, mixed>
-     */
     private function searchStatistics(): array
     {
         $since = time() - 30 * 86400;
@@ -435,10 +392,6 @@ class BluebotAccount
         return ['last_30_days' => $searches, 'monthly' => round($monthly, 1), 'avg_chars' => round((float)($row['chars'] ?? 0), 1), 'hit_rate' => round($hitRate, 3), 'hit_rate_source' => $source, 'hybrid' => $hybrid];
     }
 
-    /**
-     * Tokens (built-in tokenizer) of chunks changed in the last 30 days. Installations younger than 30
-     * days would count their first indexing: then 20 % of all chunk tokens per month are assumed.
-     */
     private function monthlyContentTokens(array $stats): array
     {
         try {
@@ -458,9 +411,6 @@ class BluebotAccount
         return ['tokens' => (int)($row['tokens'] ?? 0), 'assumed' => false];
     }
 
-    /**
-     * @param list<array<string, mixed>> $packages
-     */
     private function recommendation(array $packages, float $available, array $local, bool $refresh): array
     {
         $queryTokens = null;
@@ -491,17 +441,17 @@ class BluebotAccount
         }
 
         $recommendation = $this->recommender->recommend([
-            'packages' => array_map(static fn(array $p): array => ['id' => (string)$p['id'], 'amount' => (float)$p['amount'], 'credit' => (float)($p['credit'] ?? $p['amount']), 'validity_months' => (int)($p['validity_months'] ?? 12)], $packages),
-            'price_per_million' => $this->pricing->getPricePerMillion(),
-            'available' => $available,
-            'missing_tokens' => (int)($local['missing_tokens'] ?? 0),
-            'token_ratio' => $local['token_ratio'] ?? null,
-            'monthly_content_tokens' => (int)($local['monthly_content_tokens']['tokens'] ?? 0),
-            'monthly_searches' => (float)($local['searches']['monthly'] ?? 0),
-            'query_tokens' => (float)$queryTokens,
-            'cache_hit_rate' => (float)($local['searches']['hit_rate'] ?? 0),
-            'months' => (int)($packages[0]['validity_months'] ?? 12),
-        ] + ($chat = $this->chatInput($local)));
+                'packages' => array_map(static fn(array $p): array => ['id' => (string)$p['id'], 'amount' => (float)$p['amount'], 'credit' => (float)($p['credit'] ?? $p['amount']), 'validity_months' => (int)($p['validity_months'] ?? 12)], $packages),
+                'price_per_million' => $this->pricing->getPricePerMillion(),
+                'available' => $available,
+                'missing_tokens' => (int)($local['missing_tokens'] ?? 0),
+                'token_ratio' => $local['token_ratio'] ?? null,
+                'monthly_content_tokens' => (int)($local['monthly_content_tokens']['tokens'] ?? 0),
+                'monthly_searches' => (float)($local['searches']['monthly'] ?? 0),
+                'query_tokens' => (float)$queryTokens,
+                'cache_hit_rate' => (float)($local['searches']['hit_rate'] ?? 0),
+                'months' => (int)($packages[0]['validity_months'] ?? 12),
+            ] + ($chat = $this->chatInput($local)));
 
         $recommendation['query_tokens'] = round((float)$queryTokens, 1);
         $recommendation['query_tokens_source'] = $queryTokensSource;
@@ -513,13 +463,6 @@ class BluebotAccount
         return $recommendation;
     }
 
-    /**
-     * AI answers per month for the package recommendation: measured from tl_search_answer_log (last 30 days,
-     * scaled if the log is younger), otherwise estimated while a module shows AI answers (one answer per
-     * search, query cache rate of the search, context budget + 500 prompt tokens and 600 completion tokens).
-     *
-     * @return array{chat_monthly_answers?: float, chat_cache_rate?: float, chat_cost_per_answer?: float|null, chat_source?: string}
-     */
     private function chatInput(array $local): array
     {
         if (null === $this->answerLog || null === $this->chatPricing) {

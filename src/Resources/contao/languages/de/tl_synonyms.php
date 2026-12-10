@@ -3,8 +3,8 @@
 // Fields
 $GLOBALS['TL_LANG']['tl_synonyms']['id'] = ['ID', 'Eindeutige ID des Datensatzes.'];
 $GLOBALS['TL_LANG']['tl_synonyms']['tstamp'] = ['Änderungsdatum', 'Zeitpunkt der letzten Änderung.'];
-$GLOBALS['TL_LANG']['tl_synonyms']['keyword'] = ['Zielbegriff', 'Begriff, nach dem zusätzlich gesucht wird, z. B. der Name der Leistung („Bürgergeld“).'];
-$GLOBALS['TL_LANG']['tl_synonyms']['synonyms'] = ['Synonyme', 'Suchbegriffe, bei denen zusätzlich nach dem Zielbegriff gesucht wird, je Zeile einer (z. B. „Hartz 4“, „ALG 2“). Es zählen nur ganze Wörter bzw. Wortgruppen, Groß-/Kleinschreibung egal. Der eingegebene Suchbegriff wird weiterhin gesucht. Sehr allgemeine Begriffe wie „Antrag“ besser vermeiden.'];
+$GLOBALS['TL_LANG']['tl_synonyms']['keyword'] = ['Zielbegriff', 'Begriff, nach dem zusätzlich gesucht wird, z. B. der Name einer Leistung („Bürgergeld“).'];
+$GLOBALS['TL_LANG']['tl_synonyms']['synonyms'] = ['Synonyme', 'Suchbegriffe, bei denen zusätzlich nach dem Zielbegriff gesucht wird, einer pro Zeile (z. B. „Hartz 4“, „ALG 2“). Es zählen nur ganze Wörter bzw. Wortgruppen; Groß- und Kleinschreibung spielt keine Rolle. Der eingegebene Begriff wird weiterhin gesucht. Sehr allgemeine Begriffe wie „Antrag“ besser vermeiden.'];
 $GLOBALS['TL_LANG']['tl_synonyms']['disable'] = ['Deaktivieren', 'Den Eintrag vorübergehend nicht verwenden.'];
 
 // Operations

@@ -202,7 +202,7 @@ class FunctionListener
         if (null === $arguments && '' !== trim((string)$row['testArguments'])) {
             try {
                 $arguments = $this->validator->validate(ArgumentValidator::normalizeSchema($function->getParameters()), (array)json_decode((string)$row['testArguments'], true));
-                $lines[] = ['tl_info', \sprintf($this->label('testArguments', 'Test arguments: %s'), json_encode($arguments, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))];
+                $lines[] = ['tl_info', \sprintf($this->label('testArgumentsUsed', 'Test arguments: %s'), json_encode($arguments, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))];
             } catch (InvalidArgumentsException $e) {
                 $lines[] = ['tl_error', $e->getMessage()];
             }

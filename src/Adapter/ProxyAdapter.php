@@ -20,9 +20,6 @@ class ProxyAdapter extends AbstractAdapter
 
     protected array|bool $arrCredentials = [];
 
-    /**
-     * Loads credentials and the license identifier for the current host.
-     */
     public function connect(): void
     {
         $licenseProvider = $this->service(LicenseProvider::class);
@@ -32,9 +29,6 @@ class ProxyAdapter extends AbstractAdapter
         $this->objClient = (false !== $this->arrCredentials && '' !== $this->strSignature) ? $this->service(ProxyClient::class) : null;
     }
 
-    /**
-     * The proxy client, or null without credentials/signature (same contract as before).
-     */
     public function getClient(): ?ProxyClient
     {
         return $this->objClient;
@@ -83,9 +77,6 @@ class ProxyAdapter extends AbstractAdapter
         $this->service(IndexingService::class)->deleteDatabases();
     }
 
-    /**
-     * Former "direct" write: creates or updates a document. $arrParams = ['index' => …, 'id' => …, 'body' => [...]].
-     */
     public function clientIndex($arrParams): bool
     {
         try {
@@ -97,9 +88,6 @@ class ProxyAdapter extends AbstractAdapter
         return true;
     }
 
-    /**
-     * Former "direct" mapping: creates the index if it does not exist. $arrParams = ['index' => …, 'body' => [...]].
-     */
     public function clientMapping($arrParams): void
     {
         $this->service(ProxyClient::class)->createIndex($this->license(), (string)$arrParams['index'], (array)($arrParams['body'] ?? []));
@@ -125,13 +113,6 @@ class ProxyAdapter extends AbstractAdapter
         return $this->strLicense ?: $this->service(LicenseProvider::class)->getLicenseIdentifier();
     }
 
-    /**
-     * @template T of object
-     *
-     * @param class-string<T> $id
-     *
-     * @return T
-     */
     private function service(string $id): object
     {
         return System::getContainer()->get($id);

@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Chat;
 
-/**
- * Result of AnswerService::answer(). Without answer, $reason names the cause:
- * "disabled", "query", "no_sources" or "no_answer" (the sources do not answer the query).
- */
 final readonly class Answer
 {
     /**
      * @param list<array{number: int, id: string, title: string, url: string}> $sources
-     * @param list<int>                                                         $citations numbers of the cited sources
-     * @param array{prompt_tokens: int, completion_tokens: int, total_tokens: int} $usage   empty for cached answers
+     * @param list<int> $citations numbers of the cited sources
+     * @param array{prompt_tokens: int, completion_tokens: int, total_tokens: int} $usage empty for cached answers
      */
     public function __construct(
         public string $content,

@@ -26,16 +26,16 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 class IndexStatusCommand extends Command
 {
     public function __construct(
-        private readonly ContaoFramework    $framework,
-        private readonly IndexQueue         $queue,
-        private readonly EngineCapabilities $engine,
-        private readonly Connection         $connection,
-        private readonly ?EmbeddingSettings $embeddingSettings = null,
-        private readonly ?EmbeddingCache    $embeddingCache = null,
+        private readonly ContaoFramework       $framework,
+        private readonly IndexQueue            $queue,
+        private readonly EngineCapabilities    $engine,
+        private readonly Connection            $connection,
+        private readonly ?EmbeddingSettings    $embeddingSettings = null,
+        private readonly ?EmbeddingCache       $embeddingCache = null,
         private readonly ?IndexVectorInspector $vectorInspector = null,
-        private readonly ?IndexNameResolver $indexNames = null,
-        private readonly ?LicenseProvider   $licenseProvider = null,
-        private readonly ?IndicesRepository $repository = null,
+        private readonly ?IndexNameResolver    $indexNames = null,
+        private readonly ?LicenseProvider      $licenseProvider = null,
+        private readonly ?IndicesRepository    $repository = null,
     )
     {
         parent::__construct();

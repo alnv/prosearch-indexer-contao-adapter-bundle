@@ -5,7 +5,6 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\HttpFunction;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Functions\HttpFunctionRepository;
 use Contao\DC_Table;
 
-// data sources of the search (function calling): external JSON APIs, chosen by the AI per search query
 $GLOBALS['TL_DCA']['tl_ps_function'] = [
     'config' => [
         'dataContainer' => DC_Table::class,

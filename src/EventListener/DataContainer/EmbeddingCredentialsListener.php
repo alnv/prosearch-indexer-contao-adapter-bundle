@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Messages;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotAccount;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotClient;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotConnection;
@@ -103,7 +104,7 @@ class EmbeddingCredentialsListener
         }
 
         if (BluebotConnection::isInsecure($value)) {
-            Message::addInfo('Die bluebot-URL nutzt http: API-Keys, Seiteninhalte und Suchanfragen werden unverschlüsselt übertragen. Im Live-Betrieb https verwenden.');
+            Message::addInfo(Messages::get('aiCloudHttp'));
         }
 
         return $value;
@@ -129,22 +130,22 @@ class EmbeddingCredentialsListener
         $this->resetKeyIds();
 
         if ($this->bluebot->hasUnreadableKey()) {
-            Message::addError('Ein gespeicherter bluebot-API-Key kann nicht entschlüsselt werden (PROSEARCH_SECRET_KEY bzw. kernel.secret geändert?). Bitte die Keys neu eintragen.');
+            Message::addError(Messages::get('keyUnreadable'));
         }
 
         $indexingKey = $this->bluebot->getIndexingKey();
         $searchKey = $this->bluebot->getSearchKey();
 
         if ('' === $indexingKey) {
-            Message::addError('Embeddings: Es ist kein bluebot-API-Key für die Indexierung hinterlegt. Key eintragen oder im Modul „Embeddings“ ein Konto anlegen.');
+            Message::addError(Messages::get('noIndexingKey'));
 
             return;
         }
 
         if ('' === $searchKey) {
-            Message::addError('Embeddings: Für die Suche ist ein eigener bluebot-API-Key nötig (Scope inference:embedding). Ohne ihn bleibt die Suche reine Volltextsuche. Den Such-Key kannst du unter „Zugangsdaten → ProSearch Wallet“ erzeugen.');
+            Message::addError(Messages::get('noSearchKey'));
         } elseif ($searchKey === $indexingKey) {
-            Message::addError('Embeddings: Indexierung und Suche müssen getrennte API-Keys verwenden, damit eine laufende Indexierung das Rate-Limit der Suche nicht aufbraucht. Die hybride Suche bleibt bis dahin aus.');
+            Message::addError(Messages::get('sameKeys'));
         }
 
         $connection = $this->bluebot->indexingConnection();
@@ -159,14 +160,14 @@ class EmbeddingCredentialsListener
             }
 
             if (null === $price) {
-                Message::addError(\sprintf('bluebot (%s) bietet das Modell „%s“ nicht an.', $connection->url, $this->settings->getModel()));
+                Message::addError(Messages::get('modelUnavailable', $connection->url));
 
                 return;
             }
 
-            Message::addConfirmation(\sprintf('Verbindung zu bluebot AI Cloud (%s) hergestellt: %s, %d Dimensionen, %s € netto pro 1 Mio. Tokens.', $connection->url, $this->settings->getModel(), $this->settings->getDimensions(), $price));
+            Message::addConfirmation(Messages::get('aiCloudConnected', $connection->url, $this->settings->getDimensions(), $price));
         } catch (BluebotException $e) {
-            $this->reportKeyError($e, 'Indexierung');
+            $this->reportKeyError($e, 'indexing');
 
             return;
         }
@@ -175,16 +176,16 @@ class EmbeddingCredentialsListener
             $wallet = $this->walletService->balance($connection, true);
 
             if (($wallet['blocked'] ?? false) || (int)($wallet['available_micro'] ?? 0) <= 0) {
-                Message::addInfo('Das ProSearch Wallet ist leer. Dokumente werden ohne Vektoren übertragen, bis das Wallet unter „Zugangsdaten“ aufgeladen wurde.');
+                Message::addInfo(Messages::get('creditEmpty'));
             } else {
-                Message::addInfo(\sprintf('Verfügbares Guthaben im ProSearch Wallet: %s € netto.', number_format((float)$wallet['available'], 2, ',', '.')));
+                Message::addInfo(Messages::get('creditAvailable', 'en' === Messages::language() ? number_format((float)$wallet['available'], 2) : number_format((float)$wallet['available'], 2, ',', '.')));
 
                 if (EmbeddingSettings::BLOCKED_CREDIT === $this->settings->getBlockedReason()) {
                     $this->blocker->clear();
                 }
             }
         } catch (BluebotException $e) {
-            $this->reportKeyError($e, 'Indexierung');
+            $this->reportKeyError($e, 'indexing');
         }
 
         $this->checkScopes($indexingKey, $searchKey);
@@ -213,16 +214,16 @@ class EmbeddingCredentialsListener
         }
 
         if (null === $this->account) {
-            Message::addError('KI-Antwort: Es ist kein bluebot-API-Key mit der Berechtigung inference:text hinterlegt.');
+            Message::addError(Messages::get('chatKeyMissing'));
 
             return;
         }
 
         try {
             $this->account->createChatKey((string)Environment::get('host'));
-            Message::addConfirmation('KI-Antwort: Der API-Key für die KI-Antworten (Scope inference:text) wurde erzeugt und verschlüsselt gespeichert.');
+            Message::addConfirmation(Messages::get('chatKeyCreated'));
         } catch (BluebotException|\RuntimeException $e) {
-            Message::addError('KI-Antwort: Der API-Key konnte nicht erzeugt werden (Berechtigung keys:manage des Indexierungs-Keys nötig) – bitte einen Key mit Scope inference:text eintragen. ' . $e->getMessage());
+            Message::addError(Messages::get('chatKeyFailed', $e->getMessage()));
         }
     }
 
@@ -246,7 +247,7 @@ class EmbeddingCredentialsListener
         };
 
         $rows[] = [$label('state', 'Status'), $state];
-        $rows[] = [$label('model', 'Modell'), StringUtil::specialchars($this->settings->getModel() . ' · ' . $this->settings->getDimensions() . ' Dimensionen')];
+        $rows[] = [$label('model', 'Vektoren'), StringUtil::specialchars($this->settings->getDimensions() . ' ' . $label('dimensions', 'Dimensionen'))];
         $rows[] = [$label('engine', 'Vektorsuche (Suchserver)'), $engine->supportsVectors ? ($engine->supportsHybrid ? $label('yesHybrid', 'ja, hybride Suche verfügbar') : $label('noHybrid', 'k-NN ja, hybride Suche nein (Proxy aktualisieren)')) : $label('no', 'nein')];
 
         if ($this->settings->isEnabled()) {
@@ -290,13 +291,13 @@ class EmbeddingCredentialsListener
                 } catch (InsufficientCreditException) {
                     // valid key, no credit (reported above)
                 } catch (BluebotException $e) {
-                    $this->reportKeyError($e, 'Suche');
+                    $this->reportKeyError($e, 'search');
                 }
             }
 
             return;
         } catch (BluebotException $e) {
-            Message::addInfo('Die Berechtigungen der bluebot-Keys konnten nicht geprüft werden: ' . $e->getMessage());
+            Message::addInfo(Messages::get('scopesUnchecked', $e->getMessage()));
 
             return;
         }
@@ -316,27 +317,27 @@ class EmbeddingCredentialsListener
                 $missing = array_diff(['inference:embedding', 'billing:read'], $scopes);
 
                 if ([] !== $missing) {
-                    Message::addError('Dem bluebot-Key für die Indexierung fehlen die Berechtigungen: ' . implode(', ', $missing) . '.');
+                    Message::addError(Messages::get('indexingScopesMissing', implode(', ', $missing)));
                 }
 
                 if (!\in_array('billing:write', $scopes, true)) {
-                    Message::addInfo('Der bluebot-Key für die Indexierung hat keine Berechtigung billing:write: Guthaben kann im Modul „Embeddings“ nicht gekauft werden.');
+                    Message::addInfo(Messages::get('noBillingWrite'));
                 }
             } elseif ('' !== ($chatKey = $this->bluebot->getChatKey()) && str_starts_with($chatKey, $prefix)) {
                 $ids['bluebotChatApiKeyId'] = (string)$key['id'];
 
                 if (!\in_array('inference:text', $scopes, true)) {
-                    Message::addError('Dem bluebot-Key für die KI-Antwort fehlt die Berechtigung inference:text.');
+                    Message::addError(Messages::get('chatScopeMissing'));
                 } elseif ([] !== array_diff($scopes, ['inference:text'])) {
-                    Message::addInfo('Der bluebot-Key für die KI-Antwort hat mehr Berechtigungen als nötig (' . implode(', ', $scopes) . '). Empfohlen: nur inference:text.');
+                    Message::addInfo(Messages::get('chatScopesTooMany', implode(', ', $scopes)));
                 }
             } elseif ('' !== $searchKey && str_starts_with($searchKey, $prefix)) {
                 $ids['bluebotSearchApiKeyId'] = (string)$key['id'];
 
                 if (!\in_array('inference:embedding', $scopes, true)) {
-                    Message::addError('Dem bluebot-Key für die Suche fehlt die Berechtigung inference:embedding.');
+                    Message::addError(Messages::get('searchScopeMissing'));
                 } elseif ([] !== array_diff($scopes, ['inference:embedding'])) {
-                    Message::addInfo('Der bluebot-Key für die Suche hat mehr Berechtigungen als nötig (' . implode(', ', $scopes) . '). Empfohlen: nur inference:embedding.');
+                    Message::addInfo(Messages::get('searchScopesTooMany', implode(', ', $scopes)));
                 }
             }
         }
@@ -351,13 +352,13 @@ class EmbeddingCredentialsListener
         $engine = $this->engine->get();
 
         if (!$engine->supportsVectors) {
-            Message::addInfo('Der Suchserver unterstützt keine Vektorsuche (OpenSearch 3 mit k-NN-Plugin nötig). Es werden keine Embeddings erzeugt.');
+            Message::addInfo(Messages::get('noVectorSearch'));
 
             return;
         }
 
         if (!$engine->supportsHybrid) {
-            Message::addInfo('Der ProSearch-Proxy meldet keine hybride Suche (Neural-Search-Plugin oder neuere Proxy-Version nötig). Die Chunks erhalten Vektoren, die Suche bleibt reine Volltextsuche.');
+            Message::addInfo(Messages::get('noHybridSearch'));
         }
 
         $roots = $this->connection->fetchFirstColumn("SELECT id FROM tl_page WHERE type='root' AND published='1'");
@@ -375,9 +376,9 @@ class EmbeddingCredentialsListener
             $state = $this->vectorInspector->inspect($this->licenseProvider->getLicenseIdentifier(), $index);
 
             if (IndexVectorInspector::STATE_MISMATCH === $state['state']) {
-                Message::addError('Index ' . $index . ': ' . $state['message']);
+                Message::addError(Messages::get('indexError', $index, (string)$state['message']));
             } elseif (IndexVectorInspector::STATE_MISSING === $state['state']) {
-                Message::addInfo('Index ' . $index . ': Das Vektorfeld wird bei der nächsten Übertragung ergänzt. Bestehende Dokumente erhalten ihre Vektoren mit „prosearch:embeddings:backfill“ (vorher mit --dry-run die Kosten prüfen).');
+                Message::addInfo(Messages::get('vectorFieldMissing', $index));
             }
         }
     }
@@ -386,9 +387,10 @@ class EmbeddingCredentialsListener
     {
         if ($e instanceof AuthenticationException) {
             $scope = $e->getMissingScope();
-            Message::addError(\sprintf('bluebot lehnt den API-Key für die %s ab%s: %s', $purpose, null !== $scope ? ' (fehlende Berechtigung ' . $scope . ')' : '', $e->getMessage()));
+            $label = Messages::get('purpose_' . $purpose);
+            Message::addError(null !== $scope ? Messages::get('keyRejectedScope', $label, $scope, $e->getMessage()) : Messages::get('keyRejected', $label, $e->getMessage()));
 
-            if ('Indexierung' === $purpose && null === $scope) {
+            if ('indexing' === $purpose && null === $scope) {
                 $this->blocker->block(EmbeddingSettings::BLOCKED_AUTH, $e->getMessage());
             }
 
@@ -396,12 +398,12 @@ class EmbeddingCredentialsListener
         }
 
         if ($e instanceof InsufficientCreditException) {
-            Message::addInfo('Kein Embedding-Guthaben vorhanden.');
+            Message::addInfo(Messages::get('noCredit'));
 
             return;
         }
 
-        Message::addError(\sprintf('Keine Verbindung zu bluebot AI Cloud (%s): %s', $this->bluebot->getApiUrl(), $e->getMessage()));
+        Message::addError(Messages::get('aiCloudUnreachable', $this->bluebot->getApiUrl(), $e->getMessage()));
     }
 
     private function resetKeyIds(): void

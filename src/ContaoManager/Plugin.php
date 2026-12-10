@@ -2,13 +2,13 @@
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\ContaoManager;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\AlnvProSearchIndexerContaoAdapterBundle;
 use Contao\CoreBundle\ContaoCoreBundle;
 use Contao\ManagerPlugin\Bundle\BundlePluginInterface;
 use Contao\ManagerPlugin\Bundle\Config\BundleConfig;
 use Contao\ManagerPlugin\Bundle\Parser\ParserInterface;
 use Contao\ManagerPlugin\Routing\RoutingPluginInterface;
 use Symfony\Component\Config\Loader\LoaderResolverInterface;
-use Alnv\ProSearchIndexerContaoAdapterBundle\AlnvProSearchIndexerContaoAdapterBundle;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 class Plugin implements BundlePluginInterface, RoutingPluginInterface

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Backend;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Messages;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotSettings;
 use Contao\Environment;
 use Contao\System;
@@ -39,17 +40,17 @@ final class EmbeddingDashboardView
             }
         }
 
-        $language = str_starts_with((string)($GLOBALS['TL_LANGUAGE'] ?? 'en'), 'de') ? 'de' : 'en';
+        $language = Messages::language();
 
         return [
             'config' => $config + [
-                'view' => $wallet ? 'wallet' : 'embeddings',
-                'endpoints' => $endpoints,
-                'token' => $container->get('contao.csrf.token_manager')->getDefaultTokenValue(),
-                'credentialsUrl' => $credentialsUrl,
-                'language' => $language,
-            ],
-            'noscript' => 'de' === $language ? 'Diese Ansicht benötigt JavaScript.' : 'This view requires JavaScript.',
+                    'view' => $wallet ? 'wallet' : 'embeddings',
+                    'endpoints' => $endpoints,
+                    'token' => $container->get('contao.csrf.token_manager')->getDefaultTokenValue(),
+                    'credentialsUrl' => $credentialsUrl,
+                    'language' => $language,
+                ],
+            'noscript' => Messages::get('noscript'),
             'chartJs' => $wallet ? null : self::assetUrl('chart.umd.min.js'),
             'moduleJs' => self::assetUrl('embeddings.js'),
             'moduleCss' => self::assetUrl('embeddings.css'),
