@@ -120,17 +120,37 @@ class ProSearchIndexer implements IndexerInterface
 
     private function pages(): PageDocumentCollector
     {
-        return $this->pageCollector ??= System::getContainer()->get(PageDocumentCollector::class);
+        return $this->pageCollector ??= self::service(PageDocumentCollector::class);
     }
 
     private function pdfs(): PdfDocumentCollector
     {
-        return $this->pdfCollector ??= System::getContainer()->get(PdfDocumentCollector::class);
+        return $this->pdfCollector ??= self::service(PdfDocumentCollector::class);
     }
 
     private function repo(): IndicesRepository
     {
-        return $this->repository ??= System::getContainer()->get(IndicesRepository::class);
+        return $this->repository ??= self::service(IndicesRepository::class);
+    }
+
+    /**
+     * Fallback for instances created without the container (ProSearch < 4): the service of the given class.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    private static function service(string $class): object
+    {
+        $service = System::getContainer()->get($class);
+
+        if (!$service instanceof $class) {
+            throw new \LogicException(\sprintf('The service "%s" is not available.', $class));
+        }
+
+        return $service;
     }
 
     private function throwBecause(string $message, bool $onlyWarning = true): void
