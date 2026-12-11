@@ -1,6 +1,8 @@
 <?php
 
 // Legends
+$GLOBALS['TL_LANG']['tl_search_credentials']['search_proxy_legend'] = 'Serveur de recherche';
+$GLOBALS['TL_LANG']['tl_search_credentials']['tokens_legend'] = 'Licence et jetons d’accès';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddings_legend'] = 'Recherche sémantique et IA';
 $GLOBALS['TL_LANG']['tl_search_credentials']['wallet_legend'] = 'Crédit (cloud IA)';
 
@@ -31,6 +33,9 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['engineConnection'] = ['Connexion d
 
 // Semantic search and AI (AI cloud)
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatus'] = ['État', ''];
+$GLOBALS['TL_LANG']['tl_search_credentials']['wallet'] = ['Crédit', 'Crédit du cloud IA : solde, recharges et factures'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletLink'] = ['Crédit', 'Créer le compte du cloud IA, recharger le crédit, consulter la consommation et les factures.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletOpen'] = 'Recharger le crédit';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsEnabled'] = ['Activer la recherche sémantique', 'Les passages de texte sont analysés selon leur sens via le cloud IA (traitement dans l’UE) ; chaque recherche combine alors texte intégral et sens. Les contenus des pages et les requêtes sont transmis – à mentionner dans la politique de confidentialité, avec un contrat de sous-traitance.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotUrl'] = ['URL du cloud IA', 'Vide = valeur par défaut (BLUEBOT_API_URL). http n’est autorisé que pour localhost.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingDimensions'] = ['Dimensions', 'Longueur des vecteurs (par défaut : 1024). Toute modification nécessite une reconstruction de l’index (prosearch:index:rebuild).'];
@@ -57,7 +62,7 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatusLabels'] = [
     'pending' => 'Documents avec vecteurs en attente',
     'dbUpdate' => 'Mise à jour de la base de données en attente',
     'message' => 'Dernière erreur',
-    'module' => 'Ouvrir les statistiques et la file d’attente de la recherche sémantique',
+    'module' => 'Ouvrir les statistiques et la file d’attente sous « Analyse »',
 ];
 
 // Messages

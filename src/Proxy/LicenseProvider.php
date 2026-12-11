@@ -19,11 +19,6 @@ class LicenseProvider
     {
     }
 
-    /**
-     * Latest tl_search_credentials row or false if none exists.
-     *
-     * @return array<string, mixed>|false
-     */
     public function getCredentials(): array|false
     {
         if (null === $this->credentials) {
@@ -33,9 +28,6 @@ class LicenseProvider
         return $this->credentials;
     }
 
-    /**
-     * Forgets the cached credentials (e.g. after saving them in the back end).
-     */
     public function reset(): void
     {
         $this->credentials = null;
@@ -51,17 +43,11 @@ class LicenseProvider
         return (string)(($this->getCredentials() ?: [])['signature'] ?? '');
     }
 
-    /**
-     * Proxy base URL entered in the back end (empty → configured default PROSEARCH_PROXY_URL).
-     */
     public function getProxyUrl(): string
     {
         return trim((string)(($this->getCredentials() ?: [])['proxyUrl'] ?? ''));
     }
 
-    /**
-     * Optional client API key of the proxy entered in the back end (empty → PROSEARCH_PROXY_API_KEY).
-     */
     public function getProxyApiKey(): string
     {
         return trim((string)(($this->getCredentials() ?: [])['proxyApiKey'] ?? ''));
@@ -72,12 +58,6 @@ class LicenseProvider
         return (bool)(($this->getCredentials() ?: [])['singleDocument'] ?? false);
     }
 
-    /**
-     * License identifier for a domain.
-     *
-     * $domain null → current request host. Without request host (CLI, cron) the domain of the first
-     * stored license key is used, so indexing/deleting from the command line works as well.
-     */
     public function getLicenseIdentifier(?string $domain = null): string
     {
         $credentials = $this->getCredentials();
@@ -102,9 +82,6 @@ class LicenseProvider
         return $this->encodeLicense($license, $domain, (string)($credentials['authToken'] ?? ''));
     }
 
-    /**
-     * "https://www.example.org:8080/path" → "example.org:8080".
-     */
     public function parseDomain(string $domain): string
     {
         $hasScheme = null !== parse_url($domain, PHP_URL_SCHEME);
@@ -121,11 +98,6 @@ class LicenseProvider
         return trim($host) . ($port ? ':' . $port : '');
     }
 
-    /**
-     * Key configured for the domain; falls back to the first key (as in adapter 3.x).
-     *
-     * @param list<array{key?: string, domain?: string}> $keys
-     */
     public function pluckKeyFromKeysGlobalByDomain(array $keys, string $domain): string
     {
         $domain = $this->parseDomain($domain);

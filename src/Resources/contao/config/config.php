@@ -1,13 +1,12 @@
 <?php
 
-use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\EmbeddingsPage;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\SearchStatsDashboardPage;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\AnalyticsPage;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\CredentialsWallet;
 use Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer\FunctionListener;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Backend;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\IndicesModel;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Modules\ElasticsearchModule;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Modules\ElasticsearchTypeAheadModule;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\WalletPage;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Purge\PurgeElasticsearch;
 use Contao\ArrayUtil;
 
@@ -15,23 +14,18 @@ $GLOBALS['TL_MODELS']['tl_indices'] = IndicesModel::class;
 
 ArrayUtil::arrayInsert($GLOBALS['BE_MOD'], 3, [
     'prosearch-modules' => [
-        'searchdashboard' => [
-            'name' => 'searchdashboard',
-            'callback' => SearchStatsDashboardPage::class
-        ],
-        'embeddings' => [
-            'name' => 'embeddings',
-            'callback' => EmbeddingsPage::class
+        // search analytics, AI answers, data sources and semantic search (tabs)
+        'searchanalytics' => [
+            'name' => 'searchanalytics',
+            'callback' => AnalyticsPage::class
         ],
         'searchcredentials' => [
             'name' => 'searchcredentials',
             'tables' => [
                 'tl_search_credentials'
             ],
-        ],
-        'prosearchwallet' => [
-            'name' => 'prosearchwallet',
-            'callback' => WalletPage::class
+            // credit of the AI cloud (link in the palette "Semantische Suche und KI", only with the semantic search enabled)
+            CredentialsWallet::KEY => [CredentialsWallet::class, 'render'],
         ],
         'categories' => [
             'name' => 'categories',

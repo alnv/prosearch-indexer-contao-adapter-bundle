@@ -9,7 +9,6 @@ $GLOBALS['TL_DCA']['tl_ps_categories'] = [
         'dataContainer' => DC_Table::class,
         'closed' => true,
         'backendSearchIgnore' => true,
-        // categories in use are maintained automatically (new ones created, "Aktiv" updated)
         'onload_callback' => [static function (): void {
             (new Categories())->setCategories();
         }],

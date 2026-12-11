@@ -1,6 +1,8 @@
 <?php
 
 // Legends
+$GLOBALS['TL_LANG']['tl_search_credentials']['search_proxy_legend'] = 'Server di ricerca';
+$GLOBALS['TL_LANG']['tl_search_credentials']['tokens_legend'] = 'Licenza e token di accesso';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddings_legend'] = 'Ricerca semantica e IA';
 $GLOBALS['TL_LANG']['tl_search_credentials']['wallet_legend'] = 'Credito (cloud IA)';
 
@@ -31,6 +33,9 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['engineConnection'] = ['Connessione
 
 // Semantic search and AI (AI cloud)
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatus'] = ['Stato', ''];
+$GLOBALS['TL_LANG']['tl_search_credentials']['wallet'] = ['Credito', 'Credito del cloud IA: saldo, ricariche e fatture'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletLink'] = ['Credito', 'Creare l’account del cloud IA, ricaricare il credito, vedere consumi e fatture.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletOpen'] = 'Ricarica credito';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsEnabled'] = ['Attivare la ricerca semantica', 'I passaggi di testo vengono analizzati per significato tramite il cloud IA (trattamento nell’UE); ogni ricerca combina poi full-text e significato. Contenuti e ricerche vengono trasmessi: indicarlo nell’informativa sulla privacy e stipulare un accordo sul trattamento dei dati.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotUrl'] = ['URL del cloud IA', 'Vuoto = valore predefinito (BLUEBOT_API_URL). http è consentito solo per localhost.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingDimensions'] = ['Dimensioni', 'Lunghezza dei vettori (predefinito: 1024). Una modifica richiede la ricostruzione dell’indice (prosearch:index:rebuild).'];
@@ -57,7 +62,7 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatusLabels'] = [
     'pending' => 'Documenti con vettori in sospeso',
     'dbUpdate' => 'Aggiornamento del database in sospeso',
     'message' => 'Ultimo errore',
-    'module' => 'Apri statistiche e coda della ricerca semantica',
+    'module' => 'Apri statistiche e coda in «Analisi»',
 ];
 
 // Messages

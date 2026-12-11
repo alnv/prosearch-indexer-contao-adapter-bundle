@@ -1,0 +1,12 @@
+<?php $escape = static fn(?string $value): string => htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
+<link rel="stylesheet" href="<?= $escape($this->analyticsCss) ?>">
+<nav class="ps-analytics__tabs" aria-label="<?= $escape($this->tabsLabel) ?>">
+    <ul>
+        <?php foreach ($this->tabs as $tab): ?>
+            <li><a href="<?= $escape($tab['url']) ?>" class="ps-analytics__tab<?= $tab['active'] ? ' is-active' : '' ?>"<?php if ($tab['active']): ?> aria-current="page"<?php endif; ?>><?= $escape($tab['label']) ?></a></li>
+        <?php endforeach; ?>
+    </ul>
+</nav>
+<div class="ps-analytics__panel">
+    <?= $this->content ?>
+</div>

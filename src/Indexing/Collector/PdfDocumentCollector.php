@@ -85,7 +85,8 @@ class PdfDocumentCollector
     private function collectFile(FilesModel $file, string $url, \DOMElement $link, string $language, Document $document, ?PageModel $page, array $meta): SaveResult
     {
         $absolutePath = $this->projectDir . '/' . $file->path;
-        $sourceHash = hash('sha256', ($file->hash ?? '') . '|' . (is_file($absolutePath) ? filesize($absolutePath) . '|' . filemtime($absolutePath) : 'missing'));
+        // the extractor version re-extracts unchanged files after a change of the text preparation
+        $sourceHash = hash('sha256', ($file->hash ?? '') . '|' . (is_file($absolutePath) ? filesize($absolutePath) . '|' . filemtime($absolutePath) : 'missing') . '|v' . PdfTextExtractor::VERSION);
         $state = $this->repository->findSourceState($url);
 
         $fileMeta = Frontend::getMetaData(StringUtil::deserialize($file->meta), $language);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\EventListener\DataContainer;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\CredentialsWallet;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Messages;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotAccount;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotClient;
@@ -230,6 +231,21 @@ class EmbeddingCredentialsListener
     /**
      * Status block at the top of the embedding settings.
      */
+    /**
+     * Link to the credit in the palette "Semantische Suche und KI" (subpalette of embeddingsEnabled, so only
+     * visible with the semantic search enabled).
+     */
+    public function renderWalletLink(DataContainer $dc): string
+    {
+        System::loadLanguageFile('tl_search_credentials');
+        $lang = $GLOBALS['TL_LANG']['tl_search_credentials'];
+        $url = $this->router->generate('contao_backend', ['do' => EmbeddingsController::CREDENTIALS_MODULE, 'key' => CredentialsWallet::KEY]);
+
+        return '<div class="widget clr ps-wallet-link"><h3>' . StringUtil::specialchars((string)($lang['walletLink'][0] ?? 'Credit')) . '</h3>'
+            . '<p><a href="' . StringUtil::specialchars($url) . '" class="tl_submit">' . StringUtil::specialchars((string)($lang['walletOpen'] ?? 'Top up credit')) . '</a></p>'
+            . '<p class="tl_help tl_tip">' . StringUtil::specialchars((string)($lang['walletLink'][1] ?? '')) . '</p></div>';
+    }
+
     public function renderStatus(DataContainer $dc): string
     {
         System::loadLanguageFile('tl_search_credentials');
@@ -273,7 +289,7 @@ class EmbeddingCredentialsListener
         $html .= '</tbody></table>';
 
         if (System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, EmbeddingsController::MODULE)) {
-            $html .= '<p class="tl_help tl_tip"><a href="' . StringUtil::specialchars($this->router->generate('contao_backend', ['do' => EmbeddingsController::MODULE])) . '">' . $label('module', 'Open embedding statistics and queue') . '</a></p>';
+            $html .= '<p class="tl_help tl_tip"><a href="' . StringUtil::specialchars($this->router->generate('contao_backend', ['do' => EmbeddingsController::MODULE, 'tab' => 'semantic'])) . '">' . $label('module', 'Open embedding statistics and queue') . '</a></p>';
         }
 
         return $html . '</div>';

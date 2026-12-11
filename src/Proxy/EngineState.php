@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Proxy;
 
-/**
- * Search engine behind the proxy as cached in tl_search_credentials.
- */
 final class EngineState
 {
     public function __construct(

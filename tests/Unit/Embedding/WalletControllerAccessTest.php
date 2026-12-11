@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Tests\Unit\Embedding;
 
-use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\WalletPage;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\CredentialsWallet;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Controller\Backend\EmbeddingsController;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotAccount;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotSettings;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingRecovery;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\LicenseProvider;
-use Contao\BackendTemplate;
 use Contao\BackendUser;
 use Contao\CoreBundle\Csrf\ContaoCsrfTokenManager;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
@@ -48,10 +47,10 @@ final class WalletControllerAccessTest extends TestCase
 
     public static function buyScenarios(): iterable
     {
-        $both = ['embeddings', 'searchcredentials'];
+        $both = ['searchanalytics', 'searchcredentials'];
         yield 'wallet preserves purchase access with both module grants' => [$both, ['buy'], 'valid', 'licence', '8', 200];
-        yield 'credentials users do not inherit wallet access' => [['searchcredentials'], ['buy'], 'valid', 'licence', '8', 403];
-        yield 'new wallet route also requires credentials module' => [['embeddings'], ['buy'], 'valid', 'licence', '8', 403];
+        yield 'the credit belongs to the credentials module' => [['searchcredentials'], ['buy'], 'valid', 'licence', '8', 200];
+        yield 'analytics users do not get the credit' => [['searchanalytics'], ['buy'], 'valid', 'licence', '8', 403];
         yield 'wallet requires an explicit buy grant' => [$both, ['manage'], 'valid', 'licence', '8', 403];
         yield 'wallet rejects missing CSRF' => [$both, ['buy'], '', 'licence', '8', 403];
         yield 'wallet rejects invalid CSRF' => [$both, ['buy'], 'wrong', 'licence', '8', 403];
@@ -62,7 +61,7 @@ final class WalletControllerAccessTest extends TestCase
     #[DataProvider('manageScenarios')]
     public function testNotificationSettingsKeepAnIndependentManageGrant(string $grant, string $csrf, int $status): void
     {
-        $controller = $this->controller(['embeddings', 'searchcredentials'], [$grant], 'licence', 'updateNotifications', $status);
+        $controller = $this->controller(['searchanalytics', 'searchcredentials'], [$grant], 'licence', 'updateNotifications', $status);
         $request = self::request('/wallet/8/notifications', 'POST', $csrf, ['threshold_percent' => 80]);
 
         self::assertSame($status, $controller->notifications($request)->getStatusCode());
@@ -76,25 +75,25 @@ final class WalletControllerAccessTest extends TestCase
     }
 
     #[DataProvider('deniedScenarios')]
-    public function testWalletPageRequiresTheCredentialsAndTheEmbeddingsModule(array $modules): void
+    public function testWalletRequiresTheCredentialsModule(array $modules): void
     {
-        $page = $this->walletPage($modules, ['type' => 'licence', 'id' => 8]);
+        $this->walletPage($modules, ['type' => 'licence', 'id' => 8]);
 
         $this->expectException(AccessDeniedException::class);
-        $this->compile($page);
+        CredentialsWallet::viewData();
     }
 
     public static function deniedScenarios(): iterable
     {
-        yield 'credentials-only editor' => [['searchcredentials']];
-        yield 'embeddings-only editor' => [['embeddings']];
+        yield 'analytics-only editor' => [['searchanalytics']];
         yield 'neither module' => [[]];
     }
 
     #[DataProvider('noLicenceScenarios')]
     public function testWalletPageShowsAHintWithoutActiveLicence(array|false $credentials): void
     {
-        $data = $this->compile($this->walletPage(['searchcredentials', 'embeddings'], $credentials));
+        $this->walletPage(['searchcredentials'], $credentials);
+        $data = CredentialsWallet::viewData();
 
         self::assertNotEmpty($data['error'] ?? null);
         self::assertSame('/contao?do=searchcredentials', $data['credentialsUrl']);
@@ -110,7 +109,8 @@ final class WalletControllerAccessTest extends TestCase
 
     public function testWalletPageRendersTheWalletOfTheActiveLicence(): void
     {
-        $data = $this->compile($this->walletPage(['searchcredentials', 'embeddings'], ['type' => 'licence', 'id' => 8]));
+        $this->walletPage(['searchcredentials'], ['type' => 'licence', 'id' => 8]);
+        $data = CredentialsWallet::viewData();
 
         self::assertArrayNotHasKey('error', $data);
         self::assertSame('wallet', $data['config']['view']);
@@ -122,6 +122,17 @@ final class WalletControllerAccessTest extends TestCase
         self::assertNull($data['chartJs']);
     }
 
+    public function testWalletNeedsTheSemanticSearch(): void
+    {
+        $this->walletPage(['searchcredentials'], ['type' => 'licence', 'id' => 8], false);
+        $data = CredentialsWallet::viewData();
+
+        self::assertSame('walletNeedsSemanticSearch', $data['error']);
+        self::assertSame('/contao?do=searchcredentials', $data['credentialsUrl']);
+        self::assertArrayNotHasKey('config', $data);
+        self::assertFalse(CredentialsWallet::isAvailable());
+    }
+
     protected function tearDown(): void
     {
         Environment::reset();
@@ -129,11 +140,12 @@ final class WalletControllerAccessTest extends TestCase
     }
 
     /**
-     * Creates the back end module without its constructor (which needs the Contao framework) and a container
-     * holding the services WalletPage and EmbeddingDashboardView fetch.
+     * Sets up a container holding the services CredentialsWallet and EmbeddingDashboardView fetch.
      */
-    private function walletPage(array $modules, array|false $credentials): WalletPage
+    private function walletPage(array $modules, array|false $credentials, bool $semanticSearch = true): void
     {
+        $embeddingSettings = $this->createStub(EmbeddingSettings::class);
+        $embeddingSettings->method('isEnabled')->willReturn($semanticSearch);
         $authorization = $this->createStub(AuthorizationCheckerInterface::class);
         $authorization->method('isGranted')->willReturnCallback(static fn(mixed $attribute, mixed $module): bool => ContaoCorePermissions::USER_CAN_ACCESS_MODULE === $attribute && \in_array($module, $modules, true));
         $licence = $this->createStub(LicenseProvider::class);
@@ -157,31 +169,12 @@ final class WalletControllerAccessTest extends TestCase
         $container->set('contao.csrf.token_manager', $tokenManager);
         $container->set(LicenseProvider::class, $licence);
         $container->set(BluebotSettings::class, $settings);
+        $container->set(EmbeddingSettings::class, $embeddingSettings);
         System::setContainer($container);
 
         Environment::set('path', '');
         $GLOBALS['TL_LANGUAGE'] = 'en';
 
-        return (new \ReflectionClass(WalletPage::class))->newInstanceWithoutConstructor();
-    }
-
-    /**
-     * Runs compile() and returns the data passed to the template.
-     */
-    private function compile(WalletPage $page): array
-    {
-        $data = null;
-        $template = $this->createMock(BackendTemplate::class);
-        $template->method('setData')->willReturnCallback(static function (array $value) use (&$data): void {
-            $data = $value;
-        });
-        $page->Template = $template;
-
-        (new \ReflectionMethod($page, 'compile'))->invoke($page);
-
-        self::assertIsArray($data, 'compile() must pass data to the template.');
-
-        return $data;
     }
 
     private function controller(array $modules, array $grants, string $licenceType, string $accountMethod, int $status): EmbeddingsController

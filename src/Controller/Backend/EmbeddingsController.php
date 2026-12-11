@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Controller\Backend;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\AnalyticsPage;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotAccount;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotSettings;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\Exception\AuthenticationException;
@@ -24,7 +25,7 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 #[Route(path: '%contao.backend.route_prefix%/prosearch', name: 'prosearch_', defaults: ['_scope' => 'backend'])]
 class EmbeddingsController extends AbstractController
 {
-    public const string MODULE = 'embeddings';
+    public const string MODULE = AnalyticsPage::MODULE;
     public const string CREDENTIALS_MODULE = 'searchcredentials';
     // Keep the persisted tl_user / tl_user_group permission key and its existing grants.
     public const string PERMISSION = 'prosearch_embeddings';
@@ -238,15 +239,14 @@ class EmbeddingsController extends AbstractController
     {
         $this->initializeContaoFramework();
 
-        if (!$this->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, self::MODULE)) {
+        $wallet = true === $request->attributes->get('_prosearch_wallet');
+
+        // the credit is part of the credentials, status/usage/catch-up part of the analytics
+        if (!$this->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, $wallet ? self::CREDENTIALS_MODULE : self::MODULE)) {
             return $this->error('Access denied.', 403);
         }
 
-        // The new page requires both module grants. Legacy routes retain just their original gate.
-        if (true === $request->attributes->get('_prosearch_wallet')) {
-            if (!$this->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, self::CREDENTIALS_MODULE)) {
-                return $this->error('Access denied.', 403);
-            }
+        if ($wallet) {
 
             $credentials = $this->licenseProvider->getCredentials();
             if ('licence' !== ($credentials['type'] ?? null) || (string)$credentials['id'] !== $request->attributes->get('credentialId')) {

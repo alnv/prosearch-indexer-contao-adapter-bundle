@@ -2,7 +2,6 @@
 
 use Contao\DC_Table;
 
-// data source requests of the front end search (function calling); arguments only as hash
 $GLOBALS['TL_DCA']['tl_search_function_log'] = [
     'config' => [
         'dataContainer' => DC_Table::class,

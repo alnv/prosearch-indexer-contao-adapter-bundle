@@ -13,6 +13,11 @@ class PdfTextExtractor
      * Rough memory factor of the parser in relation to the file size (measured with typical
      * office PDFs incl. images, images are dropped by retainImageContent=false).
      */
+    /**
+     * Raise when the text preparation changes: unchanged PDF files are then extracted again on the next crawl.
+     */
+    public const int VERSION = 2;
+
     private const int MEMORY_FACTOR = 12;
 
     private const int MEMORY_RESERVE = 32 * 1024 * 1024;
@@ -90,13 +95,13 @@ class PdfTextExtractor
     }
 
     /**
-     * Joins words hyphenated at line ends and normalizes the whitespace of the PDF text layer.
+     * Joins words hyphenated at line ends and the lines of the PDF text layer (one line, single spaces).
      */
     public static function clean(string $text): string
     {
         $text = TextNormalizer::normalize($text);
 
-        return (string)preg_replace('/(\p{Ll})-\n(\p{Ll})/u', '$1$2', $text);
+        return TextNormalizer::compact((string)preg_replace('/(\p{Ll})-\n(\p{Ll})/u', '$1$2', $text), false);
     }
 
     private function assertEnoughMemory(int $fileSize): void

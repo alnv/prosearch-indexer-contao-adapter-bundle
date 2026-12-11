@@ -105,7 +105,7 @@ final class PdfTextExtractorTest extends TestCase
 
     public function testHyphenatedLineBreaksAreJoined(): void
     {
-        $this->assertSame("Kinder\nBetreuung und Kindertagesstätte", PdfTextExtractor::clean("Kinder\nBetreuung und Kinder-\ntagesstätte"));
+        $this->assertSame("Kinder Betreuung und Kindertagesstätte", PdfTextExtractor::clean("Kinder\nBetreuung und Kinder-\ntagesstätte"));
     }
 
     private function assertReason(string $reason, string $file, PdfTextExtractor $extractor): void

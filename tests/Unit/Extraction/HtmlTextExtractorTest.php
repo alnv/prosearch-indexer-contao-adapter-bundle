@@ -26,7 +26,7 @@ final class HtmlTextExtractorTest extends TestCase
 
         $text = (new HtmlTextExtractor())->extract($html);
 
-        $this->assertSame("Kitas & Horte\nDie Kita-Plätze werden vergeben.\nVerwaltung\nEins\nZwei\nPreis: 5 € – \"Gebühr\"", $text);
+        $this->assertSame("Kitas & Horte · Die Kita-Plätze werden vergeben. Verwaltung · Eins · Zwei · Preis: 5 € – \"Gebühr\"", $text);
     }
 
     public function testNestedIndexerStopBlocks(): void
@@ -45,7 +45,7 @@ final class HtmlTextExtractorTest extends TestCase
     {
         $text = (new HtmlTextExtractor())->extract('<body><a href="#">Impressum</a><a href="#">Datenschutz</a><div>Eins</div><div>Zwei</div><td>A</td><td>B</td></body>');
 
-        $this->assertSame("Impressum Datenschutz\nEins\nZwei\nA\nB", $text);
+        $this->assertSame("Impressum Datenschutz · Eins · Zwei · A · B", $text);
     }
 
     public function testEmptyPage(): void
@@ -60,5 +60,13 @@ final class HtmlTextExtractorTest extends TestCase
         $this->assertLessThanOrEqual(52, \strlen($text));
         $this->assertStringEndsWith('Wort', $text);
         $this->assertTrue(mb_check_encoding(TextNormalizer::truncate(str_repeat('ä', 100), 51), 'UTF-8'));
+    }
+
+    public function testLinesAreJoinedWithSeparatorsAfterHeadings(): void
+    {
+        $text = (new HtmlTextExtractor())->extract('<body><p>© Johanna Baschke</p><h1>Julz Böhning</h1><p>Seit der Spielzeit 25/26 ist Julz Ensemblemitglied.</p><p>Erleben in</p><h3>Cabaret</h3><p>Musical von Joe Masteroff …</p><address>Landwehr 5<br>06295 Lutherstadt Eisleben</address></body>');
+
+        $this->assertStringNotContainsString("\n", $text);
+        $this->assertSame('© Johanna Baschke · Julz Böhning · Seit der Spielzeit 25/26 ist Julz Ensemblemitglied. Erleben in · Cabaret · Musical von Joe Masteroff … Landwehr 5 · 06295 Lutherstadt Eisleben', $text);
     }
 }

@@ -1,6 +1,8 @@
 <?php
 
 // Legends
+$GLOBALS['TL_LANG']['tl_search_credentials']['search_proxy_legend'] = 'Suchserver';
+$GLOBALS['TL_LANG']['tl_search_credentials']['tokens_legend'] = 'Lizenz und Zugangstoken';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddings_legend'] = 'Semantische Suche und KI';
 $GLOBALS['TL_LANG']['tl_search_credentials']['wallet_legend'] = 'Guthaben (KI-Cloud)';
 
@@ -31,6 +33,9 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['engineConnection'] = ['Erkannte Ve
 
 // Semantic search and AI (AI cloud)
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatus'] = ['Status', ''];
+$GLOBALS['TL_LANG']['tl_search_credentials']['wallet'] = ['Guthaben', 'Guthaben der KI-Cloud: Stand, Aufladungen und Rechnungen'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletLink'] = ['Guthaben', 'Konto bei der KI-Cloud anlegen, Guthaben aufladen, Verbrauch und Rechnungen ansehen.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletOpen'] = 'Guthaben aufladen';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsEnabled'] = ['Semantische Suche aktivieren', 'Textabschnitte werden über die KI-Cloud (Verarbeitung in der EU) nach ihrer Bedeutung erschlossen; jede Suche kombiniert dann Volltext und Bedeutung. Seiteninhalte und Suchanfragen werden dafür übertragen – bitte in der Datenschutzerklärung erwähnen und einen AV-Vertrag abschließen.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotUrl'] = ['URL der KI-Cloud', 'Leer = Standard (BLUEBOT_API_URL). http ist nur für localhost erlaubt.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingDimensions'] = ['Dimensionen', 'Länge der Vektoren (Standard: 1024). Eine Änderung erfordert einen Neuaufbau des Index (prosearch:index:rebuild).'];
@@ -57,7 +62,7 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatusLabels'] = [
     'pending' => 'Dokumente mit ausstehenden Vektoren',
     'dbUpdate' => 'Datenbank-Update ausstehend',
     'message' => 'Letzter Fehler',
-    'module' => 'Statistik und Warteschlange der semantischen Suche öffnen',
+    'module' => 'Statistik und Warteschlange unter „Analyse“ öffnen',
 ];
 
 // Messages

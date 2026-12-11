@@ -187,9 +187,6 @@ class IndicesChunksMigration extends AbstractMigration
         return 0;
     }
 
-    /**
-     * @return array{0: int, 1: list<int>} converted records, IDs that could not be read
-     */
     private function convertDocuments(): array
     {
         $converted = 0;
@@ -264,11 +261,6 @@ class IndicesChunksMigration extends AbstractMigration
         return $created;
     }
 
-    /**
-     * Converts the serialized 3.x document into the new structure.
-     *
-     * @return array{text: string, strong: list<string>, headings: array<string, list<string>>}|null null if not readable
-     */
     public static function convert(mixed $document, string $docType): ?array
     {
         $headings = IndexDocument::emptyHeadings();
@@ -307,9 +299,6 @@ class IndicesChunksMigration extends AbstractMigration
         return ['text' => implode("\n", [...$text, ...$pdf]), 'strong' => $strong, 'headings' => $headings];
     }
 
-    /**
-     * @return list<string> lower case column names of tl_indices
-     */
     private function columns(): array
     {
         return array_map('strtolower', array_keys($this->connection->createSchemaManager()->listTableColumns(self::T)));

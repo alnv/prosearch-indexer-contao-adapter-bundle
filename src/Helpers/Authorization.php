@@ -9,9 +9,6 @@ use Contao\System;
 use Psr\Log\LogLevel;
 
 /**
- * Former license check. The license logic now lives exclusively in the ProSearch proxy
- * (alnv/prosearch-proxy-bundle, License\LicenseChecker). This class only remains for
- * backwards compatibility: identifier helpers delegate to {@see LicenseProvider}, isValid() asks the proxy.
  *
  * @deprecated since 4.0, will be removed in 5.0: use LicenseProvider and ProxyClient::getLicenseStatus().
  */
@@ -27,9 +24,6 @@ class Authorization
         return $this->provider()->pluckKeyFromKeysGlobalByDomain($keys, $domain);
     }
 
-    /**
-     * Asks the proxy whether the license identifier is valid (no local license logic).
-     */
     public function isValid(string $strLicenseIdentifier): bool
     {
         if (!$strLicenseIdentifier) {
@@ -50,9 +44,6 @@ class Authorization
         return $this->provider()->encodeLicense((string) $strLicense, (string) $strDomain, (string) $strAuthToken);
     }
 
-    /**
-     * Decodes an identifier into its fragments (format helper, no validation).
-     */
     public function decodeLicense(string $strLicenseIdentifier): array
     {
         $b64 = strtr($strLicenseIdentifier, '-_', '+/');

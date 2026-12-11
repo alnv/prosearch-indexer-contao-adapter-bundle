@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Controller\Backend;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Backend\AnalyticsPage;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\SearchDashboard;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\SearchStatsExporter;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\StatsPeriod;
@@ -18,7 +19,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route(path: '%contao.backend.route_prefix%/prosearch/search-stats', name: 'prosearch_search_stats_', defaults: ['_scope' => 'backend'])]
 class SearchStatsController extends AbstractController
 {
-    public const MODULE = 'searchdashboard';
+    public const MODULE = AnalyticsPage::MODULE;
 
     public function __construct(
         private readonly SearchDashboard     $dashboard,

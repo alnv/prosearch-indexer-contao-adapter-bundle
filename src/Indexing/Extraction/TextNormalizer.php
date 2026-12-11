@@ -43,6 +43,33 @@ final class TextNormalizer
     }
 
     /**
+     * Separator between two blocks (heading, paragraph, list item) when the first one does not end like a
+     * sentence: keeps headings and captions apart from the following text in snippets and AI answers.
+     */
+    public const string BLOCK_SEPARATOR = ' · ';
+
+    /**
+     * Joins the lines of a normalized text into one line. With $separateBlocks a line that does not end with
+     * a punctuation mark (heading, name, list item) is separated by BLOCK_SEPARATOR, otherwise by a space
+     * (PDF text layers break lines in the middle of sentences).
+     */
+    public static function compact(string $text, bool $separateBlocks = true): string
+    {
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $text)), static fn(string $line): bool => '' !== $line));
+        $compact = '';
+
+        foreach ($lines as $i => $line) {
+            if (0 !== $i) {
+                $compact .= $separateBlocks && !preg_match('/[.!?:;,…\-–—·|][\s"\'“”„»«’)\]]*$/u', $compact) ? self::BLOCK_SEPARATOR : ' ';
+            }
+
+            $compact .= $line;
+        }
+
+        return $compact;
+    }
+
+    /**
      * One line, single spaces (titles, headings, strong texts).
      */
     public static function singleLine(string $text): string

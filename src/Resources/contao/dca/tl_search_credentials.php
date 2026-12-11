@@ -116,12 +116,12 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
     ],
     'palettes' => [
         '__selector__' => ['type', 'singleDocument', 'embeddingsEnabled'],
-        'default' => 'signature;type',
-        'licence' => 'signature;type;proxyUrl,proxyApiKey;authToken,keys;singleDocument;{embeddings_legend},embeddingsStatus,embeddingsEnabled'
+        'default' => 'signature,type',
+        'licence' => 'signature,type;{search_proxy_legend},proxyUrl,proxyApiKey,singleDocument;{tokens_legend},authToken,keys;{embeddings_legend},embeddingsStatus,embeddingsEnabled'
     ],
     'subpalettes' => [
         'singleDocument' => 'analyzer',
-        'embeddingsEnabled' => 'bluebotUrl,embeddingDimensions,bluebotApiKey,bluebotSearchApiKey,bluebotChatApiKey'
+        'embeddingsEnabled' => 'walletLink,bluebotUrl,embeddingDimensions,bluebotApiKey,bluebotSearchApiKey,bluebotChatApiKey'
     ],
     'fields' => [
         'id' => [
@@ -366,6 +366,10 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
         ],
         'embeddingsStatus' => [
             'input_field_callback' => [EmbeddingCredentialsListener::class, 'renderStatus']
+        ],
+        // credit of the AI cloud (only in the subpalette of embeddingsEnabled)
+        'walletLink' => [
+            'input_field_callback' => [EmbeddingCredentialsListener::class, 'renderWalletLink']
         ],
         'embeddingsEnabled' => [
             'inputType' => 'checkbox',

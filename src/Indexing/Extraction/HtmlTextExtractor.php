@@ -54,7 +54,8 @@ final class HtmlTextExtractor
         $text = strip_tags($text ?? str_replace('<', ' <', $html));
         $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5 | ENT_SUBSTITUTE, 'UTF-8');
 
-        return TextNormalizer::normalize($text);
+        // one line: block ends become separators (see TextNormalizer::compact())
+        return TextNormalizer::compact(TextNormalizer::normalize($text));
     }
 
     private function body(string $html): string

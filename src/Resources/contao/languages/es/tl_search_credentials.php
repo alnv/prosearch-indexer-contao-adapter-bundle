@@ -1,6 +1,8 @@
 <?php
 
 // Legends
+$GLOBALS['TL_LANG']['tl_search_credentials']['search_proxy_legend'] = 'Servidor de búsqueda';
+$GLOBALS['TL_LANG']['tl_search_credentials']['tokens_legend'] = 'Licencia y tokens de acceso';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddings_legend'] = 'Búsqueda semántica e IA';
 $GLOBALS['TL_LANG']['tl_search_credentials']['wallet_legend'] = 'Saldo (nube de IA)';
 
@@ -31,6 +33,9 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['engineConnection'] = ['Conexión d
 
 // Semantic search and AI (AI cloud)
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatus'] = ['Estado', ''];
+$GLOBALS['TL_LANG']['tl_search_credentials']['wallet'] = ['Saldo', 'Saldo de la nube de IA: estado, recargas y facturas'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletLink'] = ['Saldo', 'Crear la cuenta de la nube de IA, recargar saldo, ver el consumo y las facturas.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletOpen'] = 'Recargar saldo';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsEnabled'] = ['Activar la búsqueda semántica', 'Los fragmentos de texto se analizan por su significado mediante la nube de IA (tratamiento en la UE); cada búsqueda combina entonces texto completo y significado. Se transfieren contenidos y búsquedas: menciónelo en la política de privacidad y firme un contrato de encargo de tratamiento.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotUrl'] = ['URL de la nube de IA', 'Vacío = valor por defecto (BLUEBOT_API_URL). http solo se permite para localhost.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingDimensions'] = ['Dimensiones', 'Longitud de los vectores (por defecto: 1024). Un cambio requiere reconstruir el índice (prosearch:index:rebuild).'];
@@ -57,7 +62,7 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatusLabels'] = [
     'pending' => 'Documentos con vectores pendientes',
     'dbUpdate' => 'Actualización de la base de datos pendiente',
     'message' => 'Último error',
-    'module' => 'Abrir estadísticas y cola de la búsqueda semántica',
+    'module' => 'Abrir estadísticas y cola en «Análisis»',
 ];
 
 // Messages

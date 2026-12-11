@@ -1,6 +1,8 @@
 <?php
 
 // Legends
+$GLOBALS['TL_LANG']['tl_search_credentials']['search_proxy_legend'] = 'Search server';
+$GLOBALS['TL_LANG']['tl_search_credentials']['tokens_legend'] = 'License and access tokens';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddings_legend'] = 'Semantic search and AI';
 $GLOBALS['TL_LANG']['tl_search_credentials']['wallet_legend'] = 'Credit (AI cloud)';
 
@@ -31,6 +33,9 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['engineConnection'] = ['Detected co
 
 // Semantic search and AI (AI cloud)
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatus'] = ['Status', ''];
+$GLOBALS['TL_LANG']['tl_search_credentials']['wallet'] = ['Credit', 'Credit of the AI cloud: balance, top-ups and invoices'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletLink'] = ['Credit', 'Create the AI cloud account, top up credit, view usage and invoices.'];
+$GLOBALS['TL_LANG']['tl_search_credentials']['walletOpen'] = 'Top up credit';
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsEnabled'] = ['Enable semantic search', 'Text passages are analysed for their meaning via the AI cloud (processed in the EU); every search then combines full text and meaning. Page contents and search queries are transferred for this – please mention it in the privacy policy and sign a data processing agreement.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['bluebotUrl'] = ['AI cloud URL', 'Empty = default (BLUEBOT_API_URL). http is only allowed for localhost.'];
 $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingDimensions'] = ['Dimensions', 'Length of the vectors (default: 1024). A change requires an index rebuild (prosearch:index:rebuild).'];
@@ -57,7 +62,7 @@ $GLOBALS['TL_LANG']['tl_search_credentials']['embeddingsStatusLabels'] = [
     'pending' => 'Documents with pending vectors',
     'dbUpdate' => 'Database update pending',
     'message' => 'Last error',
-    'module' => 'Open statistics and queue of the semantic search',
+    'module' => 'Open statistics and queue under “Analytics”',
 ];
 
 // Messages

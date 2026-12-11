@@ -347,6 +347,10 @@ services:
     tags:
       - { name: contao.migration }
 
+  Alnv\ProSearchIndexerContaoAdapterBundle\Migration\AnalyticsModuleMigration:
+    tags:
+      - { name: contao.migration }
+
   Alnv\ProSearchIndexerContaoAdapterBundle\Cron\SyncIndexQueue:
     arguments:
       $timeLimit: '%prosearch_adapter.queue.cron_time_limit%'

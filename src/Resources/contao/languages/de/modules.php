@@ -2,11 +2,9 @@
 
 // Back end modules
 $GLOBALS['TL_LANG']['MOD']['prosearch-modules'] = 'ProSearch';
-$GLOBALS['TL_LANG']['MOD']['searchdashboard'] = ['Dashboard', 'Suchanalyse: Kennzahlen, Verlauf, Trends und alle Suchanfragen'];
+$GLOBALS['TL_LANG']['MOD']['searchanalytics'] = ['Analyse', 'Suchanalyse, KI-Antworten, Datenquellen und semantische Suche'];
 $GLOBALS['TL_LANG']['MOD']['stats'] = ['Suchprotokoll', 'Alle Suchanfragen einzeln, Export und Leeren der Statistik'];
-$GLOBALS['TL_LANG']['MOD']['embeddings'] = ['Semantische Suche', 'Status, Verbrauch und Warteschlange der semantischen Suche'];
 $GLOBALS['TL_LANG']['MOD']['searchcredentials'] = ['Zugangsdaten', 'Lizenzschlüssel, Verbindung zum Suchserver und zur KI-Cloud'];
-$GLOBALS['TL_LANG']['MOD']['prosearchwallet'] = ['Guthaben', 'Guthaben der aktiven Lizenz: Stand, Aufladungen und Rechnungen'];
 $GLOBALS['TL_LANG']['MOD']['categories'] = ['Kategorien', 'Kategorien der indexierten Dokumente und ihre Bezeichnungen'];
 $GLOBALS['TL_LANG']['MOD']['synonyms'] = ['Synonyme', 'Gleichbedeutende Suchbegriffe'];
 $GLOBALS['TL_LANG']['MOD']['searchfunctions'] = ['Datenquellen', 'Schnittstellen, die die KI passend zur Suchanfrage abfragt (Function Calling)'];

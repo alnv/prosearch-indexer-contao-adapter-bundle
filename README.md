@@ -69,7 +69,8 @@ Produktseite: https://www.sineos.de/contao/contao-search-pro
 
 **Analyse**
 
-- Dashboard: beliebte Begriffe, Trends, Suchen ohne Treffer, Klickrate, Wochentage/Uhrzeiten
+- **ProSearch → Analyse:** beliebte Begriffe, Trends, Suchen ohne Treffer, Klickrate, Wochentage/Uhrzeiten, KI-Antworten,
+  Datenquellen sowie Status, Verbrauch und Warteschlange der semantischen Suche
 - Suchprotokoll mit CSV-Export, Auswertung der KI-Antworten
 - Datensparsam: keine IP-Adressen, keine personenbezogenen Daten
 
@@ -182,9 +183,9 @@ eintragen.
 
 ### Semantische Suche und KI-Antwort
 
-1. **ProSearch → Zugangsdaten → ProSearch Wallet → Wallet öffnen** → Konto anlegen und per E-Mail-Code bestätigen.
-   Die API-Keys werden automatisch und verschlüsselt gespeichert.
-2. Im Wallet Guthaben aufladen.
+1. **ProSearch → Zugangsdaten** → Lizenz bearbeiten → **Semantische Suche aktivieren** und speichern.
+2. In der Palette **Semantische Suche und KI** erscheint jetzt **Guthaben aufladen** → Konto anlegen und per
+   E-Mail-Code bestätigen. Die API-Keys werden automatisch und verschlüsselt gespeichert. Anschließend ein Paket kaufen.
 3. Index neu aufbauen: `vendor/bin/contao-console prosearch:index:rebuild --force`
 4. Im Frontend-Modul **Semantische Suche verwenden** und optional **KI-Antwort anzeigen** aktivieren.
 
@@ -233,12 +234,15 @@ implementieren; der Service wird automatisch erkannt (Tag `prosearch.search_func
 
 ### Suchanalyse
 
-- **ProSearch → Dashboard:** Kennzahlen, Verlauf, Top-Begriffe, Trends, Suchen ohne Treffer, KI-Antworten,
-  Datenquellen (wie oft die KI eine API abgefragt hat, mit/ohne Ergebnisse, Fehler, Klickrate, Antwortzeit, je
-  Datenquelle und Suchbegriff)
+- **ProSearch → Analyse**, Reiter **Suche und KI:** Kennzahlen, Verlauf, Top-Begriffe, Trends, Suchen ohne Treffer,
+  KI-Antworten, Datenquellen (wie oft die KI eine API abgefragt hat, mit/ohne Ergebnisse, Fehler, Klickrate,
+  Antwortzeit, je Datenquelle und Suchbegriff)
+- **ProSearch → Analyse**, Reiter **Semantische Suche:** Status, Verbrauch, Warteschlange und Nachholen der Vektoren
 - **ProSearch → Suchprotokoll:** alle Suchen, CSV-Export, Protokoll leeren
 
-Dashboard und Protokoll sind getrennt für Redakteur:innen freischaltbar. Die Abfragen der Datenquellen landen in
+Analyse und Protokoll sind getrennt für Redakteur:innen freischaltbar. Die früheren Module „Dashboard“ und
+„Semantische Suche“ sind in „Analyse“ aufgegangen, „Guthaben“ ist Teil der „Zugangsdaten“; `contao:migrate` überträgt
+die Berechtigungen. Die Abfragen der Datenquellen landen in
 `tl_search_function_log`; ihre Parameter werden nur als Hash gespeichert. Automatisches Löschen alter Einträge (gilt
 für Suchprotokoll, KI-Antworten und Datenquellen):
 
@@ -457,8 +461,8 @@ Richtwerte für die KI-Funktionen:
 
 - **Semantische Suche:** sehr günstig. Eine Website mit rund 35 Seiten kostet einmalig etwa 0,02 € für die
   Aufbereitung; unveränderte Inhalte werden nie erneut berechnet. 1 Mio. Suchanfragen kosten etwa 3–4 €.
-- **KI-Antwort:** Kosten pro Antwort abhängig vom Umfang; gleiche Fragen werden aus dem Cache beantwortet. Das
-  Dashboard zeigt die tatsächlichen Kosten, das Wallet empfiehlt ein passendes Paket.
+- **KI-Antwort:** Kosten pro Antwort abhängig vom Umfang; gleiche Fragen werden aus dem Cache beantwortet. Die
+  Analyse zeigt die tatsächlichen Kosten, das Wallet empfiehlt ein passendes Paket.
 
 Ist das Guthaben aufgebraucht, läuft die normale Suche ohne Unterbrechung weiter.
 

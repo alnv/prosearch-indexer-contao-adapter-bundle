@@ -1,0 +1,41 @@
+/* ProSearch: back end module "Analyse" – tabs above the search analytics and the semantic search. Contao theme variables → light and dark mode. */
+
+.ps-analytics__tabs {
+    padding: 12px 15px 0;
+    border-bottom: 1px solid var(--content-border, #e0e0e2);
+}
+
+.ps-analytics__tabs ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ps-analytics__tab {
+    display: inline-block;
+    margin-bottom: -1px;
+    padding: 8px 16px;
+    border: 1px solid transparent;
+    border-radius: 6px 6px 0 0;
+    color: var(--text, #222);
+    text-decoration: none;
+}
+
+.ps-analytics__tab:hover {
+    background: var(--panel-bg, #f3f3f5);
+}
+
+.ps-analytics__tab:focus-visible {
+    outline: 2px solid var(--blue, #006494);
+    outline-offset: 2px;
+}
+
+.ps-analytics__tab.is-active {
+    border-color: var(--content-border, #e0e0e2);
+    border-bottom-color: var(--content-bg, #fff);
+    background: var(--content-bg, #fff);
+    font-weight: 600;
+}
