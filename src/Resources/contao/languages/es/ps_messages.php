@@ -38,6 +38,7 @@ $GLOBALS['TL_LANG']['ps_messages']['chatScopeMissing'] = 'A la clave API de resp
 $GLOBALS['TL_LANG']['ps_messages']['chatScopesTooMany'] = 'La clave API de respuesta de IA tiene más permisos de los necesarios (%s). Recomendado: solo inference:text.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyMissing'] = 'Respuesta de IA: falta en las credenciales la clave API con el permiso inference:text.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyCreated'] = 'Respuesta de IA: se ha creado la clave API (permiso inference:text) y se ha guardado cifrada en las credenciales.';
+$GLOBALS['TL_LANG']['ps_messages']['vectorsCatchUp'] = 'Búsqueda semántica: %d documentos se transfirieron sin vectores (p. ej. antes de guardar la clave API). Ahora se transfieren de nuevo con vectores; los fragmentos ya calculados no consumen saldo.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyFailed'] = 'Respuesta de IA: no se pudo crear la clave API (la clave de indexación necesita el permiso keys:manage). Introduzca en las credenciales una clave con el permiso inference:text. %s';
 $GLOBALS['TL_LANG']['ps_messages']['semanticNotReady'] = 'Búsqueda semántica: aún no está configurada por completo en las credenciales (casilla, claves API de indexación y búsqueda). Mientras tanto el módulo solo busca en el texto completo.';
 $GLOBALS['TL_LANG']['ps_messages']['purpose_indexing'] = 'la indexación';

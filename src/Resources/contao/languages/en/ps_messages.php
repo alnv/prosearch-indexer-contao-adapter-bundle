@@ -38,6 +38,7 @@ $GLOBALS['TL_LANG']['ps_messages']['chatScopeMissing'] = 'The AI answer API key 
 $GLOBALS['TL_LANG']['ps_messages']['chatScopesTooMany'] = 'The AI answer API key has more scopes than needed (%s). Recommended: inference:text only.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyMissing'] = 'AI answer: the credentials lack the API key with the scope inference:text.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyCreated'] = 'AI answer: the API key (scope inference:text) was created and stored encrypted in the credentials.';
+$GLOBALS['TL_LANG']['ps_messages']['vectorsCatchUp'] = 'Semantic search: %d documents were transferred without vectors (e.g. before the API key was stored). They are now transferred again with vectors; passages already computed cost no credit.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyFailed'] = 'AI answer: the API key could not be created (the indexing key needs the scope keys:manage). Please enter a key with the scope inference:text in the credentials. %s';
 $GLOBALS['TL_LANG']['ps_messages']['semanticNotReady'] = 'Semantic search: it is not fully set up in the credentials yet (checkbox, API keys for indexing and search). Until then the module searches the full text only.';
 $GLOBALS['TL_LANG']['ps_messages']['purpose_indexing'] = 'indexing';

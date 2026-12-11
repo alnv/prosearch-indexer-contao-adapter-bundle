@@ -23,7 +23,7 @@ final class EmbeddingDashboardView
 
         if ($wallet) {
             $params = ['credentialId' => $credentialId];
-            foreach (['overview', 'topups', 'ledger', 'buy', 'notifications', 'register', 'verify', 'resend', 'recover', 'recover_confirm', 'search_key'] as $route) {
+            foreach (['overview', 'topups', 'buy', 'notifications', 'register', 'verify', 'resend', 'recover', 'recover_confirm', 'search_key'] as $route) {
                 $endpoints[$route] = $router->generate('prosearch_wallet_' . $route, $params);
             }
             foreach (['topup', 'invoice'] as $route) {

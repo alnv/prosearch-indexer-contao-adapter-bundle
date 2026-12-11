@@ -62,7 +62,6 @@
             state: 'Status',
             active: 'aktiv',
             blocked: 'gesperrt',
-            none: 'keiner',
             net: 'netto',
             lots: 'Guthaben-Posten',
             purchased: 'Gekauft',
@@ -94,6 +93,11 @@
             search: 'Suche',
             other: 'Andere Keys',
             splitUnavailable: 'Die Aufteilung nach Indexierung und Suche ist verfügbar, sobald die Key-IDs bekannt sind (Scope keys:manage).',
+            sharedCredit: 'Das Guthaben gehört zum Konto und wird von allen verbundenen Projekten genutzt.',
+            usageProject: 'Verbrauch dieses Projekts. Andere Projekte desselben Kontos sind nicht enthalten.',
+            usageAccount: 'Verbrauch des gesamten Kontos (alle Projekte): Die Key-IDs dieses Projekts sind noch nicht bekannt.',
+            usageArchive: 'Monate, die älter als etwa ein halbes Jahr sind, führt die KI-Cloud nur noch als Kontosumme und fehlen hier.',
+            chatKey: 'KI-Antwort',
             local: 'Kennzahlen dieser Installation',
             chunks: 'Chunk-Texte gesamt',
             withVector: 'mit Vektor',
@@ -113,15 +117,8 @@
             invoice: 'Rechnung',
             openInvoice: 'Rechnung öffnen',
             noTopups: 'Noch keine Aufladungen.',
-            ledger: 'Kontobewegungen',
-            type: 'Art',
-            service: 'Dienst',
-            services: {embedding: 'Embeddings (Suche)', chat: 'Chat (KI-Antwort)'},
-            balance: 'Saldo',
-            more: 'Mehr laden',
             buy: 'Guthaben kaufen',
             buyHint: 'Beträge netto zzgl. USt. Das Guthaben verfällt nicht. Der Kauf läuft über Paddle in einem neuen Tab.',
-            recommended: 'Empfohlen',
             buyButton: 'Kaufen',
             noBuy: 'Zum Kaufen fehlt die Berechtigung („Guthaben kaufen“).',
             checkoutOpened: 'Der Checkout wurde in einem neuen Tab geöffnet. Status: {s}',
@@ -132,32 +129,7 @@
             topupFailed: 'Die Zahlung wurde nicht abgeschlossen ({s}).',
             topupWaiting: 'Warte auf die Zahlung …',
             topupTimeout: 'Noch keine Bestätigung. Nach Abschluss der Zahlung „Status prüfen“ klicken.',
-            calc: 'So wird die Empfehlung berechnet',
-            oneTime: 'Einmalig (Chunks ohne Vektor)',
-            monthlyContent: 'Pro Monat: geänderte Inhalte',
-            monthlySearch: 'Pro Monat: Suchanfragen',
-            months: 'Gültigkeit',
-            totalNeed: 'Bedarf für {m} Monate',
-            minusCredit: 'abzüglich verfügbarem Guthaben',
-            remainingNeed: 'Noch zu decken',
-            factor: 'Faktor Tokenizer → abgerechnete Tokens: {f} ({s})',
-            factorDefault: 'Standardwert, noch keine Messwerte',
-            assumedContent: 'Installation jünger als 30 Tage: 20 % Änderungen pro Monat angenommen.',
-            searchesInfo: '{n} Suchen/Monat × {t} Tokens × (1 − {h} % Cache-Treffer)',
-            monthlyChat: 'Pro Monat: KI-Antworten',
-            chatInfo: '{n} Antworten/Monat × (1 − {h} % Cache-Treffer) × {c} pro Antwort',
-            chatEstimated: 'geschätzt (noch wenige Antworten)',
-            chatMeasured: 'gemessen (letzte 30 Tage)',
-            chatPriceUnknown: 'Preis des Chat-Modells nicht verfügbar, nicht eingerechnet',
-            totalWithChat: '{t} Tokens = {e} + KI-Antworten {c} = {s}',
-            searchesPerPackageChat: 'ca. {n} Suchen inkl. KI-Antworten',
-            coveredNote: 'Das verfügbare Guthaben deckt den geschätzten Bedarf der nächsten {m} Monate. Ein Kauf ist derzeit nicht nötig.',
-            smallNote: 'Der Bedarf ist sehr klein: Schon das kleinste Paket reicht für deutlich mehr als 12 Monate. Das Guthaben verfällt nicht.',
-            largestNote: 'Der geschätzte Bedarf übersteigt das größte Paket. Mehrere Pakete kaufen oder die Dimensionen reduzieren.',
-            priceUnknown: 'Der Preis konnte nicht von bluebot gelesen werden, deshalb gibt es keine Empfehlung.',
-            reach: 'Reichweite mit diesem Paket: {m} Monate (Guthaben verfällt nicht)',
             noCredit: 'Kein Embedding-Guthaben: Suchanfragen laufen als reine Volltextsuche, neue Inhalte werden ohne Vektoren übertragen und nach dem Kauf automatisch nachgeholt.',
-            searchesPerPackage: 'ca. {n} Suchen',
             price: 'Preis: {p} € netto pro 1 Mio. Tokens',
             notifications: 'Benachrichtigungen',
             threshold: 'Warnen, wenn dieser Anteil verbraucht ist (%)',
@@ -167,7 +139,6 @@
             saved: 'Gespeichert.',
             noManageNotifications: 'Zum Ändern fehlt die Berechtigung („Wallet verwalten“).',
             statuses: {pending: 'ausstehend', completed: 'abgeschlossen', failed: 'fehlgeschlagen', refunded: 'erstattet', partially_refunded: 'teilweise erstattet'},
-            ledgerTypes: {topup: 'Aufladung', usage: 'Verbrauch', usage_summary: 'Verbrauch (Monatssumme)', adjustment: 'Korrektur', expiry: 'Verfall', refund: 'Erstattung', chargeback: 'Rückbuchung'}
         },
         en: {
             title: 'Embeddings',
@@ -222,7 +193,6 @@
             state: 'State',
             active: 'active',
             blocked: 'blocked',
-            none: 'none',
             net: 'net',
             lots: 'Credit lots',
             purchased: 'Purchased',
@@ -254,6 +224,11 @@
             search: 'Search',
             other: 'Other keys',
             splitUnavailable: 'The split by indexing and search is available as soon as the key ids are known (scope keys:manage).',
+            sharedCredit: 'The credit belongs to the account and is used by all connected projects.',
+            usageProject: 'Usage of this project. Other projects of the same account are not included.',
+            usageAccount: 'Usage of the whole account (all projects): the key ids of this project are not known yet.',
+            usageArchive: 'Months older than about half a year are only kept as account totals by the AI cloud and are missing here.',
+            chatKey: 'AI answer',
             local: 'Key figures of this installation',
             chunks: 'Chunk texts total',
             withVector: 'with vector',
@@ -273,15 +248,8 @@
             invoice: 'Invoice',
             openInvoice: 'Open invoice',
             noTopups: 'No top-ups yet.',
-            ledger: 'Ledger',
-            type: 'Type',
-            service: 'Service',
-            services: {embedding: 'Embeddings (search)', chat: 'Chat (AI answer)'},
-            balance: 'Balance',
-            more: 'Load more',
             buy: 'Buy credit',
             buyHint: 'Net amounts plus VAT. The credit does not expire. The purchase runs via Paddle in a new tab.',
-            recommended: 'Recommended',
             buyButton: 'Buy',
             noBuy: 'You are not allowed to buy credit ("buy credit").',
             checkoutOpened: 'The checkout was opened in a new tab. Status: {s}',
@@ -292,32 +260,7 @@
             topupFailed: 'The payment was not completed ({s}).',
             topupWaiting: 'Waiting for the payment …',
             topupTimeout: 'No confirmation yet. Click "Check status" after the payment.',
-            calc: 'How the recommendation is calculated',
-            oneTime: 'One-time (chunks without vector)',
-            monthlyContent: 'Per month: changed content',
-            monthlySearch: 'Per month: search queries',
-            months: 'Validity',
-            totalNeed: 'Need for {m} months',
-            minusCredit: 'minus available credit',
-            remainingNeed: 'Still to cover',
-            factor: 'Factor tokenizer → billed tokens: {f} ({s})',
-            factorDefault: 'default value, no measurements yet',
-            assumedContent: 'Installation younger than 30 days: 20 % changes per month assumed.',
-            searchesInfo: '{n} searches/month × {t} tokens × (1 − {h} % cache hits)',
-            monthlyChat: 'Per month: AI answers',
-            chatInfo: '{n} answers/month × (1 − {h} % cache hits) × {c} per answer',
-            chatEstimated: 'estimated (few answers so far)',
-            chatMeasured: 'measured (last 30 days)',
-            chatPriceUnknown: 'price of the chat model not available, not included',
-            totalWithChat: '{t} tokens = {e} + AI answers {c} = {s}',
-            searchesPerPackageChat: 'about {n} searches incl. AI answers',
-            coveredNote: 'The available credit covers the estimated need of the next {m} months. No purchase is needed right now.',
-            smallNote: 'The need is very small: the smallest package lasts well beyond 12 months. The credit does not expire.',
-            largestNote: 'The estimated need exceeds the largest package. Buy several packages or reduce the dimensions.',
-            priceUnknown: 'The price could not be read from bluebot, so there is no recommendation.',
-            reach: 'Range with this package: {m} months (credit does not expire)',
             noCredit: 'No embedding credit: search queries run as pure full-text search, new content is transferred without vectors and caught up automatically after a purchase.',
-            searchesPerPackage: 'about {n} searches',
             price: 'Price: € {p} net per 1M tokens',
             notifications: 'Notifications',
             threshold: 'Warn when this share is used (%)',
@@ -327,7 +270,6 @@
             saved: 'Saved.',
             noManageNotifications: 'You are not allowed to edit these settings ("Manage Wallet").',
             statuses: {pending: 'pending', completed: 'completed', failed: 'failed', refunded: 'refunded', partially_refunded: 'partially refunded'},
-            ledgerTypes: {topup: 'Top-up', usage: 'Usage', usage_summary: 'Usage (monthly total)', adjustment: 'Adjustment', expiry: 'Expiry', refund: 'Refund', chargeback: 'Chargeback'}
         },
         fr: {
             "title": "Recherche sémantique",
@@ -382,7 +324,6 @@
             "state": "État",
             "active": "actif",
             "blocked": "bloqué",
-            "none": "aucun",
             "net": "HT",
             "lots": "Lots de crédit",
             "purchased": "Acheté",
@@ -414,6 +355,11 @@
             "search": "Recherche",
             "other": "Autres clés",
             "splitUnavailable": "La répartition entre indexation et recherche est disponible dès que les identifiants des clés sont connus (droit keys:manage).",
+            "sharedCredit": "Le crédit appartient au compte et est utilisé par tous les projets connectés.",
+            "usageProject": "Consommation de ce projet. Les autres projets du même compte ne sont pas inclus.",
+            "usageAccount": "Consommation de tout le compte (tous les projets) : les identifiants des clés de ce projet ne sont pas encore connus.",
+            "usageArchive": "Les mois de plus de six mois environ ne sont conservés par le cloud IA que comme total du compte et manquent ici.",
+            "chatKey": "Réponse IA",
             "local": "Chiffres clés de cette installation",
             "chunks": "Passages de texte au total",
             "withVector": "avec vecteur",
@@ -433,18 +379,8 @@
             "invoice": "Facture",
             "openInvoice": "Ouvrir la facture",
             "noTopups": "Aucune recharge pour l’instant.",
-            "ledger": "Mouvements",
-            "type": "Type",
-            "service": "Service",
-            "services": {
-                "embedding": "Recherche sémantique",
-                "chat": "Chat (réponse IA)"
-            },
-            "balance": "Solde",
-            "more": "Afficher plus",
             "buy": "Acheter du crédit",
             "buyHint": "Montants HT, TVA en sus. Le crédit n’expire pas. L’achat s’effectue via Paddle dans un nouvel onglet.",
-            "recommended": "Recommandé",
             "buyButton": "Acheter",
             "noBuy": "Vous n’êtes pas autorisé à acheter du crédit (« Acheter du crédit »).",
             "checkoutOpened": "Le paiement a été ouvert dans un nouvel onglet. Statut : {s}",
@@ -455,32 +391,7 @@
             "topupFailed": "Le paiement n’a pas abouti ({s}).",
             "topupWaiting": "En attente du paiement …",
             "topupTimeout": "Pas encore de confirmation. Cliquez sur « Vérifier le statut » après le paiement.",
-            "calc": "Comment la recommandation est calculée",
-            "oneTime": "Ponctuel (passages sans vecteur)",
-            "monthlyContent": "Par mois : contenus modifiés",
-            "monthlySearch": "Par mois : recherches",
-            "months": "Validité",
-            "totalNeed": "Besoin pour {m} mois",
-            "minusCredit": "moins le crédit disponible",
-            "remainingNeed": "Reste à couvrir",
-            "factor": "Facteur tokeniseur → jetons facturés : {f} ({s})",
-            "factorDefault": "valeur par défaut, pas encore de mesures",
-            "assumedContent": "Installation de moins de 30 jours : 20 % de modifications par mois supposées.",
-            "searchesInfo": "{n} recherches/mois × {t} jetons × (1 − {h} % de cache)",
-            "monthlyChat": "Par mois : réponses de l’IA",
-            "chatInfo": "{n} réponses/mois × (1 − {h} % de cache) × {c} par réponse",
-            "chatEstimated": "estimé (encore peu de réponses)",
-            "chatMeasured": "mesuré (30 derniers jours)",
-            "chatPriceUnknown": "prix du modèle de chat indisponible, non inclus",
-            "totalWithChat": "{t} jetons = {e} + réponses IA {c} = {s}",
-            "searchesPerPackageChat": "env. {n} recherches, réponses IA incluses",
-            "coveredNote": "Le crédit disponible couvre le besoin estimé des {m} prochains mois. Aucun achat n’est nécessaire pour l’instant.",
-            "smallNote": "Le besoin est très faible : la plus petite offre dure bien au-delà de 12 mois. Le crédit n’expire pas.",
-            "largestNote": "Le besoin estimé dépasse la plus grande offre. Achetez plusieurs offres ou réduisez les dimensions.",
-            "priceUnknown": "Le prix n’a pas pu être lu chez bluebot, il n’y a donc pas de recommandation.",
-            "reach": "Autonomie avec cette offre : {m} mois (le crédit n’expire pas)",
             "noCredit": "Pas de crédit : les recherches se font uniquement en plein texte, les nouveaux contenus sont transférés sans vecteurs et rattrapés automatiquement après un achat.",
-            "searchesPerPackage": "env. {n} recherches",
             "price": "Prix : {p} € HT par million de jetons",
             "notifications": "Notifications",
             "threshold": "Avertir quand cette part est utilisée (%)",
@@ -496,15 +407,6 @@
                 "refunded": "remboursé",
                 "partially_refunded": "partiellement remboursé"
             },
-            "ledgerTypes": {
-                "topup": "Recharge",
-                "usage": "Consommation",
-                "usage_summary": "Consommation (total mensuel)",
-                "adjustment": "Ajustement",
-                "expiry": "Expiration",
-                "refund": "Remboursement",
-                "chargeback": "Rétrofacturation"
-            }
         },
         es: {
             "title": "Búsqueda semántica",
@@ -559,7 +461,6 @@
             "state": "Estado",
             "active": "activo",
             "blocked": "bloqueado",
-            "none": "ninguno",
             "net": "neto",
             "lots": "Lotes de saldo",
             "purchased": "Comprado",
@@ -591,6 +492,11 @@
             "search": "Búsqueda",
             "other": "Otras claves",
             "splitUnavailable": "El reparto entre indexación y búsqueda está disponible en cuanto se conocen los ID de las claves (permiso keys:manage).",
+            "sharedCredit": "El saldo pertenece a la cuenta y lo usan todos los proyectos conectados.",
+            "usageProject": "Consumo de este proyecto. No se incluyen otros proyectos de la misma cuenta.",
+            "usageAccount": "Consumo de toda la cuenta (todos los proyectos): aún no se conocen los ID de las claves de este proyecto.",
+            "usageArchive": "Los meses con más de medio año aproximadamente solo se guardan en la nube de IA como total de la cuenta y faltan aquí.",
+            "chatKey": "Respuesta de IA",
             "local": "Indicadores de esta instalación",
             "chunks": "Fragmentos de texto en total",
             "withVector": "con vector",
@@ -610,18 +516,8 @@
             "invoice": "Factura",
             "openInvoice": "Abrir factura",
             "noTopups": "Aún no hay recargas.",
-            "ledger": "Movimientos de saldo",
-            "type": "Tipo",
-            "service": "Servicio",
-            "services": {
-                "embedding": "Búsqueda semántica",
-                "chat": "Chat (respuesta de IA)"
-            },
-            "balance": "Saldo",
-            "more": "Cargar más",
             "buy": "Comprar saldo",
             "buyHint": "Importes netos más IVA. El saldo no caduca. La compra se realiza con Paddle en una pestaña nueva.",
-            "recommended": "Recomendado",
             "buyButton": "Comprar",
             "noBuy": "No tiene permiso para comprar saldo («Comprar saldo»).",
             "checkoutOpened": "El pago se ha abierto en una pestaña nueva. Estado: {s}",
@@ -632,32 +528,7 @@
             "topupFailed": "El pago no se ha completado ({s}).",
             "topupWaiting": "Esperando el pago …",
             "topupTimeout": "Aún sin confirmación. Pulse «Comprobar estado» tras el pago.",
-            "calc": "Cómo se calcula la recomendación",
-            "oneTime": "Único (fragmentos sin vector)",
-            "monthlyContent": "Por mes: contenidos modificados",
-            "monthlySearch": "Por mes: búsquedas",
-            "months": "Validez",
-            "totalNeed": "Necesidad para {m} meses",
-            "minusCredit": "menos el saldo disponible",
-            "remainingNeed": "Pendiente de cubrir",
-            "factor": "Factor tokenizador → tokens facturados: {f} ({s})",
-            "factorDefault": "valor por defecto, aún sin mediciones",
-            "assumedContent": "Instalación de menos de 30 días: se suponen 20 % de cambios al mes.",
-            "searchesInfo": "{n} búsquedas/mes × {t} tokens × (1 − {h} % de aciertos en caché)",
-            "monthlyChat": "Por mes: respuestas de IA",
-            "chatInfo": "{n} respuestas/mes × (1 − {h} % de aciertos en caché) × {c} por respuesta",
-            "chatEstimated": "estimado (aún pocas respuestas)",
-            "chatMeasured": "medido (últimos 30 días)",
-            "chatPriceUnknown": "precio del modelo de chat no disponible, no incluido",
-            "totalWithChat": "{t} tokens = {e} + respuestas de IA {c} = {s}",
-            "searchesPerPackageChat": "aprox. {n} búsquedas con respuestas de IA",
-            "coveredNote": "El saldo disponible cubre la necesidad estimada de los próximos {m} meses. Ahora mismo no hace falta comprar.",
-            "smallNote": "La necesidad es muy pequeña: el paquete más pequeño dura mucho más de 12 meses. El saldo no caduca.",
-            "largestNote": "La necesidad estimada supera el paquete más grande. Compre varios paquetes o reduzca las dimensiones.",
-            "priceUnknown": "No se pudo leer el precio de bluebot, por lo que no hay recomendación.",
-            "reach": "Duración con este paquete: {m} meses (el saldo no caduca)",
             "noCredit": "Sin saldo: las búsquedas son solo de texto completo, los contenidos nuevos se transfieren sin vectores y se completan automáticamente tras una compra.",
-            "searchesPerPackage": "aprox. {n} búsquedas",
             "price": "Precio: {p} € netos por millón de tokens",
             "notifications": "Notificaciones",
             "threshold": "Avisar cuando se use este porcentaje (%)",
@@ -673,15 +544,6 @@
                 "refunded": "reembolsado",
                 "partially_refunded": "reembolsado en parte"
             },
-            "ledgerTypes": {
-                "topup": "Recarga",
-                "usage": "Consumo",
-                "usage_summary": "Consumo (total mensual)",
-                "adjustment": "Ajuste",
-                "expiry": "Caducidad",
-                "refund": "Reembolso",
-                "chargeback": "Contracargo"
-            }
         },
         it: {
             "title": "Ricerca semantica",
@@ -736,7 +598,6 @@
             "state": "Stato",
             "active": "attivo",
             "blocked": "bloccato",
-            "none": "nessuno",
             "net": "netto",
             "lots": "Lotti di credito",
             "purchased": "Acquistato",
@@ -768,6 +629,11 @@
             "search": "Ricerca",
             "other": "Altre chiavi",
             "splitUnavailable": "La ripartizione tra indicizzazione e ricerca è disponibile appena sono noti gli ID delle chiavi (permesso keys:manage).",
+            "sharedCredit": "Il credito appartiene all’account ed è usato da tutti i progetti collegati.",
+            "usageProject": "Consumo di questo progetto. Gli altri progetti dello stesso account non sono inclusi.",
+            "usageAccount": "Consumo dell’intero account (tutti i progetti): gli ID delle chiavi di questo progetto non sono ancora noti.",
+            "usageArchive": "I mesi più vecchi di circa sei mesi sono conservati dal cloud IA solo come totale dell’account e qui mancano.",
+            "chatKey": "Risposta IA",
             "local": "Indicatori di questa installazione",
             "chunks": "Passaggi di testo in totale",
             "withVector": "con vettore",
@@ -787,18 +653,8 @@
             "invoice": "Fattura",
             "openInvoice": "Apri fattura",
             "noTopups": "Ancora nessuna ricarica.",
-            "ledger": "Movimenti",
-            "type": "Tipo",
-            "service": "Servizio",
-            "services": {
-                "embedding": "Ricerca semantica",
-                "chat": "Chat (risposta IA)"
-            },
-            "balance": "Saldo",
-            "more": "Carica altri",
             "buy": "Acquista credito",
             "buyHint": "Importi netti più IVA. Il credito non scade. L’acquisto avviene tramite Paddle in una nuova scheda.",
-            "recommended": "Consigliato",
             "buyButton": "Acquista",
             "noBuy": "Non hai il permesso di acquistare credito («Acquistare credito»).",
             "checkoutOpened": "Il pagamento è stato aperto in una nuova scheda. Stato: {s}",
@@ -809,32 +665,7 @@
             "topupFailed": "Il pagamento non è stato completato ({s}).",
             "topupWaiting": "In attesa del pagamento …",
             "topupTimeout": "Nessuna conferma finora. Dopo il pagamento fare clic su «Verifica stato».",
-            "calc": "Come viene calcolato il consiglio",
-            "oneTime": "Una tantum (passaggi senza vettore)",
-            "monthlyContent": "Al mese: contenuti modificati",
-            "monthlySearch": "Al mese: ricerche",
-            "months": "Validità",
-            "totalNeed": "Fabbisogno per {m} mesi",
-            "minusCredit": "meno il credito disponibile",
-            "remainingNeed": "Ancora da coprire",
-            "factor": "Fattore tokenizer → token fatturati: {f} ({s})",
-            "factorDefault": "valore predefinito, ancora nessuna misurazione",
-            "assumedContent": "Installazione con meno di 30 giorni: si assumono modifiche del 20 % al mese.",
-            "searchesInfo": "{n} ricerche/mese × {t} token × (1 − {h} % di cache)",
-            "monthlyChat": "Al mese: risposte dell’IA",
-            "chatInfo": "{n} risposte/mese × (1 − {h} % di cache) × {c} per risposta",
-            "chatEstimated": "stimato (ancora poche risposte)",
-            "chatMeasured": "misurato (ultimi 30 giorni)",
-            "chatPriceUnknown": "prezzo del modello di chat non disponibile, non incluso",
-            "totalWithChat": "{t} token = {e} + risposte IA {c} = {s}",
-            "searchesPerPackageChat": "circa {n} ricerche incluse le risposte IA",
-            "coveredNote": "Il credito disponibile copre il fabbisogno stimato dei prossimi {m} mesi. Al momento non serve acquistare.",
-            "smallNote": "Il fabbisogno è molto basso: il pacchetto più piccolo dura ben oltre 12 mesi. Il credito non scade.",
-            "largestNote": "Il fabbisogno stimato supera il pacchetto più grande. Acquistare più pacchetti o ridurre le dimensioni.",
-            "priceUnknown": "Impossibile leggere il prezzo da bluebot, quindi non c’è alcun consiglio.",
-            "reach": "Durata con questo pacchetto: {m} mesi (il credito non scade)",
             "noCredit": "Nessun credito: le ricerche sono solo full-text, i nuovi contenuti vengono trasferiti senza vettori e recuperati automaticamente dopo un acquisto.",
-            "searchesPerPackage": "circa {n} ricerche",
             "price": "Prezzo: {p} € netti per milione di token",
             "notifications": "Notifiche",
             "threshold": "Avvisare quando questa quota è usata (%)",
@@ -850,15 +681,6 @@
                 "refunded": "rimborsato",
                 "partially_refunded": "rimborsato in parte"
             },
-            "ledgerTypes": {
-                "topup": "Ricarica",
-                "usage": "Consumo",
-                "usage_summary": "Consumo (totale mensile)",
-                "adjustment": "Rettifica",
-                "expiry": "Scadenza",
-                "refund": "Rimborso",
-                "chargeback": "Storno"
-            }
         }
     };
 
@@ -910,8 +732,6 @@
         this.period = '30d';
         this.chart = null;
         this.overview = null;
-        this.ledgerItems = [];
-        this.ledgerCursor = null;
         this.polling = null;
     }
 
@@ -1192,6 +1012,8 @@
             this.tile(t.reserved, this.money(wallet.reserved), t.net),
             this.tile(t.state, wallet.blocked || parseFloat(wallet.available || 0) <= 0 ? t.blocked : t.active, null, wallet.blocked || parseFloat(wallet.available || 0) <= 0 ? 'ps-emb__bad' : 'ps-emb__good')
         ]));
+        // one account can serve several projects: the credit is shared
+        section.appendChild(h('p', {class: 'ps-emb__muted', text: t.sharedCredit}));
 
         // warnings: no credit, credit below the notification threshold (credit does not expire)
         var notices = h('div', {});
@@ -1290,15 +1112,17 @@
                 self.tile(t.tokens, self.number(usage.totals.tokens)),
                 self.tile(t.costShort, self.money(usage.totals.cost, 4), t.net)
             ]));
+            content.appendChild(h('p', {class: 'ps-emb__muted', text: 'account' === usage.scope ? t.usageAccount : t.usageProject + (usage.archive_excluded ? ' ' + t.usageArchive : '')}));
 
             if (usage.split_available) {
                 var rows = [];
+                var labels = {indexing: t.indexing, search: t.search, chat: t.chatKey, other: t.other};
 
-                ['indexing', 'search', 'other'].forEach(function (part) {
+                ['indexing', 'search', 'chat', 'other'].forEach(function (part) {
                     var value = usage.split[part];
 
                     if (value) {
-                        rows.push([t[part], {num: self.number(value.requests)}, {num: self.number(value.tokens)}, {num: self.money(value.cost, 4)}]);
+                        rows.push([labels[part], {num: self.number(value.requests)}, {num: self.number(value.tokens)}, {num: self.money(value.cost, 4)}]);
                     }
                 });
 
@@ -1382,7 +1206,6 @@
         var data = this.overview;
         var t = this.t;
         var self = this;
-        var rec = data.recommendation || {};
         var section = h('section', {class: 'ps-emb__section', 'aria-labelledby': 'ps-emb-buy'}, [h('h2', {id: 'ps-emb-buy', text: t.buy}), h('p', {class: 'ps-emb__muted', text: t.buyHint})]);
         var error = this.sectionError('packages');
 
@@ -1392,17 +1215,9 @@
             return section;
         }
 
-        var note = {covered: this.tr('coveredNote', {m: rec.months || 12}), small_need: t.smallNote, exceeds_largest: t.largestNote, price_unknown: t.priceUnknown}[rec.note];
-
-        if (note) {
-            section.appendChild(this.notice(note, 'covered' === rec.note ? 'ok' : null));
-        }
-
         var grid = h('div', {class: 'ps-emb__packages'});
 
         (data.packages || []).forEach(function (pkg) {
-            var recommended = rec.recommended === pkg.id;
-            var searches = rec.searches_per_package && rec.searches_per_package[pkg.id];
             var button = null;
             // status directly above the clicked button, so the result is not missed further down the page
             var status = null;
@@ -1415,12 +1230,9 @@
                 });
             }
 
-            grid.appendChild(h('div', {class: 'ps-emb__package' + (recommended ? ' ps-emb__package--recommended' : '')}, [
-                recommended ? h('span', {class: 'ps-emb__badge', text: t.recommended}) : null,
+            grid.appendChild(h('div', {class: 'ps-emb__package'}, [
                 h('span', {class: 'ps-emb__package-amount', text: self.money(pkg.amount, 0)}),
                 h('span', {class: 'ps-emb__muted', text: t.net + ' · ' + (pkg.validity_months || 12) + ' Mon.'}),
-                searches ? h('span', {class: 'ps-emb__muted', text: self.tr(rec.chat_monthly_cost > 0 ? 'searchesPerPackageChat' : 'searchesPerPackage', {n: self.number(searches)})}) : null,
-                recommended && null !== rec.reach_months ? h('span', {class: 'ps-emb__muted', text: self.tr('reach', {m: rec.reach_months > 120 ? '> 120' : '~ ' + String(rec.reach_months).replace('.', self.decimalComma ? ',' : '.')})}) : null,
                 status,
                 button
             ]));
@@ -1432,55 +1244,7 @@
             section.appendChild(h('p', {class: 'ps-emb__muted', text: t.noBuy}));
         }
 
-        section.appendChild(this.renderCalculation(rec));
-
         return section;
-    };
-
-    App.prototype.renderCalculation = function (rec) {
-        var t = this.t;
-        var price = rec.price_per_million;
-        var self = this;
-        var cost = function (tokens) {
-            return null === price || undefined === price ? '' : ' = ' + self.money(tokens * price / 1000000, 4);
-        };
-
-        if (undefined === rec.total_tokens) {
-            return h('div', {});
-        }
-
-        var rows = [
-            [t.oneTime, this.number(rec.one_time_tokens) + ' ' + t.tokens + cost(rec.one_time_tokens)],
-            [t.monthlyContent, this.number(rec.monthly_content_tokens) + ' ' + t.tokens + cost(rec.monthly_content_tokens) + (rec.monthly_content_assumed ? ' – ' + t.assumedContent : '')],
-            [t.monthlySearch, this.number(rec.monthly_search_tokens) + ' ' + t.tokens + cost(rec.monthly_search_tokens) + ' (' + this.tr('searchesInfo', {n: this.number(rec.monthly_searches), t: rec.query_tokens, h: Math.round((rec.cache_hit_rate || 0) * 100)}) + ')'],
-            [this.tr('totalNeed', {m: rec.months}), rec.chat_monthly_cost > 0 && null !== rec.total_cost ? this.tr('totalWithChat', {
-                t: this.number(rec.total_tokens),
-                e: this.money(rec.total_tokens * price / 1000000, 4),
-                c: this.money(rec.chat_monthly_cost * rec.months, 4),
-                s: this.money(rec.total_cost, 4)
-            }) : this.number(rec.total_tokens) + ' ' + t.tokens + cost(rec.total_tokens)],
-            [t.minusCredit, this.money(rec.available, 4)],
-            [t.remainingNeed, null === rec.need ? '–' : this.money(rec.need, 4)]
-        ];
-
-        if (rec.chat_source) {
-            rows.splice(3, 0, [t.monthlyChat, null === rec.chat_cost_per_answer || undefined === rec.chat_cost_per_answer ? t.chatPriceUnknown : this.money(rec.chat_monthly_cost, 4) + ' (' + this.tr('chatInfo', {
-                n: this.number(rec.chat_monthly_answers),
-                h: Math.round((rec.chat_cache_rate || 0) * 100),
-                c: this.money(rec.chat_cost_per_answer, 5)
-            }) + ') – ' + ('measured' === rec.chat_source ? t.chatMeasured : t.chatEstimated)]);
-        }
-
-        var list = h('dl', {class: 'ps-emb__calc'});
-
-        rows.forEach(function (row) {
-            list.appendChild(h('dt', {text: row[0]}));
-            list.appendChild(h('dd', {text: row[1]}));
-        });
-
-        list.appendChild(h('dd', {class: 'ps-emb__muted', text: this.tr('factor', {f: this.decimalComma ? String(rec.token_factor).replace('.', ',') : rec.token_factor, s: rec.token_factor_measured ? t.measured : t.factorDefault})}));
-
-        return h('details', {}, [h('summary', {text: t.calc}), list]);
     };
 
     App.prototype.uuid = function () {
@@ -1620,12 +1384,9 @@
         var self = this;
         var section = h('section', {class: 'ps-emb__section', 'aria-labelledby': 'ps-emb-bookings'}, [h('h2', {id: 'ps-emb-bookings', text: t.bookings})]);
         var topups = h('div', {}, [t.loading]);
-        var ledger = h('div', {}, [t.loading]);
 
         section.appendChild(h('h3', {text: t.topups}));
         section.appendChild(topups);
-        section.appendChild(h('h3', {text: t.ledger}));
-        section.appendChild(ledger);
 
         this.request('GET', this.config.endpoints.topups, refresh ? {refresh: 1} : null).then(function (list) {
             topups.textContent = '';
@@ -1644,10 +1405,6 @@
             topups.textContent = '';
             topups.appendChild(self.errorNotice(error));
         });
-
-        this.ledgerItems = [];
-        this.ledgerCursor = null;
-        this.loadLedger(ledger, refresh);
 
         return section;
     };
@@ -1680,32 +1437,6 @@
         });
 
         return button;
-    };
-
-    App.prototype.loadLedger = function (container, refresh) {
-        var self = this;
-        var t = this.t;
-
-        this.request('GET', this.config.endpoints.ledger, {cursor: this.ledgerCursor, refresh: refresh ? 1 : null}).then(function (page) {
-            self.ledgerItems = self.ledgerItems.concat(page.data || []);
-            self.ledgerCursor = page.has_more ? page.next_cursor : null;
-            container.textContent = '';
-            container.appendChild(self.table([t.date, t.type, t.service, t.amount, t.balance], self.ledgerItems.map(function (entry) {
-                return [self.date(entry.created_at), t.ledgerTypes[entry.type] || entry.type, t.services[entry.service] || entry.service || '—', {num: self.money(entry.amount, 6)}, {num: self.money(entry.balance_after, 6)}];
-            })));
-
-            if (self.ledgerCursor) {
-                var more = h('button', {type: 'button', class: 'tl_submit', text: t.more});
-                more.addEventListener('click', function () {
-                    more.disabled = true;
-                    self.loadLedger(container, false);
-                });
-                container.appendChild(h('div', {class: 'ps-emb__buttons'}, [more]));
-            }
-        }).catch(function (error) {
-            container.textContent = '';
-            container.appendChild(self.errorNotice(error));
-        });
     };
 
     App.prototype.renderNotifications = function () {

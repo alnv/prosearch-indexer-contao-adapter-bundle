@@ -9,7 +9,6 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingCache;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingPricing;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingService;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\PackageRecommender;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\Queue\IndexSynchronizer;
@@ -67,7 +66,7 @@ class EmbeddingBackfillCommand extends Command
         $missing = $this->missingChunks(array_keys($documents), $model, $dimensions);
         $estimated = array_sum(array_column($missing, 'token_count'));
         $ratio = $this->cache->statistics($model, $dimensions)['token_ratio'] ?? null;
-        $factor = $ratio ?? PackageRecommender::DEFAULT_TOKEN_FACTOR;
+        $factor = $ratio ?? EmbeddingPricing::DEFAULT_TOKEN_FACTOR;
         $billable = (int)ceil($estimated * $factor);
         $cost = $this->pricing->costOf($billable);
         $requeue = array_keys(array_filter($documents, static fn(string $status): bool => IndexSynchronizer::EMBEDDING_DONE !== $status));

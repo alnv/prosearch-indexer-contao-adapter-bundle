@@ -49,7 +49,6 @@ final class IndexSynchronizerEmbeddingTest extends IndicesTestCase
     {
         parent::setUp();
         $this->migrate();
-        $this->connection->executeStatement("ALTER TABLE tl_indices ADD embedding_status VARCHAR(16) DEFAULT '' NOT NULL");
         $this->connection->executeStatement("CREATE TABLE tl_ps_embedding (id INT UNSIGNED AUTO_INCREMENT NOT NULL, tstamp INT UNSIGNED DEFAULT 0 NOT NULL, hash CHAR(64) DEFAULT '' NOT NULL, model VARCHAR(64) DEFAULT '' NOT NULL, dimensions SMALLINT UNSIGNED DEFAULT 0 NOT NULL, vector BLOB DEFAULT NULL, token_count INT UNSIGNED DEFAULT 0 NOT NULL, last_used INT UNSIGNED DEFAULT 0 NOT NULL, UNIQUE INDEX hash_model_dimensions (hash, model, dimensions), INDEX last_used (last_used), PRIMARY KEY (id)) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci ENGINE = InnoDB");
         $this->connection->executeStatement("CREATE TABLE tl_search_credentials (id INT UNSIGNED AUTO_INCREMENT NOT NULL, tstamp INT UNSIGNED DEFAULT 0 NOT NULL, embeddingsBlocked VARCHAR(16) DEFAULT '' NOT NULL, embeddingsBlockedAt INT UNSIGNED DEFAULT 0 NOT NULL, embeddingsBlockedMessage VARCHAR(255) DEFAULT '' NOT NULL, PRIMARY KEY (id))");
         $this->connection->insert('tl_search_credentials', ['id' => 1]);
@@ -147,6 +146,28 @@ final class IndexSynchronizerEmbeddingTest extends IndicesTestCase
         $this->assertSame('done', $this->row($id)['embedding_status']);
         $this->assertCount(32, $this->request('POST', '/_bulk')['body']['operations'][0]['document']['chunks'][0]['embedding']);
         $this->assertSame([], $this->repository->findPendingEmbeddings());
+    }
+
+    public function testDocumentsTransferredBeforeTheKeyExistedAreFoundForTheCatchUp(): void
+    {
+        $first = $this->repository->save($this->document(text: $this->words(700)))->id;
+        $this->synchronizer()->run();
+        $this->assertSame('done', $this->row($first)['embedding_status']);
+
+        // transferred again without vectors (semantic search off / no key): "done" no longer applies
+        $this->repository->requeue([$first]);
+        $this->synchronizer(['embeddingsEnabled' => ''])->run();
+        $this->assertSame('', $this->row($first)['embedding_status']);
+        $this->assertSame([$first], $this->repository->findDocumentsWithoutVectors());
+        $this->assertSame([], $this->repository->findPendingEmbeddings(), 'the minutely recovery does not touch them');
+
+        // key stored: the catch-up queues the document, the queue transfers it with (cached) vectors
+        $this->repository->requeue($this->repository->findDocumentsWithoutVectors());
+        $this->synchronizer()->run();
+
+        $this->assertSame('done', $this->row($first)['embedding_status']);
+        $this->assertArrayHasKey('embedding', $this->request('POST', '/_bulk')['body']['operations'][0]['document']['chunks'][0]);
+        $this->assertSame([], $this->repository->findDocumentsWithoutVectors());
     }
 
     public function testWithoutEmbeddingConfigurationNothingChanges(): void

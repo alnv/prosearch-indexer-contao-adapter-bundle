@@ -58,6 +58,18 @@ final class IndicesRepositoryTest extends IndicesTestCase
         $this->assertSame(2, (int) $this->row($id)['revision']);
     }
 
+    public function testChangedTextResetsTheEmbeddingStatus(): void
+    {
+        $id = $this->repository->save($this->document(text: $this->words(300)))->id;
+        $this->repository->setEmbeddingStatus([$id => 'done']);
+
+        $this->repository->save($this->document(text: $this->words(300), overrides: ['title' => 'Neuer Titel']));
+        $this->assertSame('done', $this->row($id)['embedding_status'], 'same chunks: the vectors still match');
+
+        $this->repository->save($this->document(text: $this->words(300, 'neu')));
+        $this->assertSame('', $this->row($id)['embedding_status'], 'new chunks: transferred again by the backfill');
+    }
+
     public function testChangedMetadataKeepsTheChunks(): void
     {
         $id = $this->repository->save($this->document(text: $this->words(700)))->id;

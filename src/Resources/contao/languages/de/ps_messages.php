@@ -38,6 +38,7 @@ $GLOBALS['TL_LANG']['ps_messages']['chatScopeMissing'] = 'Dem API-Key für die K
 $GLOBALS['TL_LANG']['ps_messages']['chatScopesTooMany'] = 'Der API-Key für die KI-Antwort hat mehr Berechtigungen als nötig (%s). Empfohlen: nur inference:text.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyMissing'] = 'KI-Antwort: In den Zugangsdaten fehlt der API-Key mit der Berechtigung inference:text.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyCreated'] = 'KI-Antwort: Der API-Key (Berechtigung inference:text) wurde erzeugt und verschlüsselt in den Zugangsdaten gespeichert.';
+$GLOBALS['TL_LANG']['ps_messages']['vectorsCatchUp'] = 'Semantische Suche: %d Dokumente wurden ohne Vektoren übertragen (z. B. bevor der API-Key hinterlegt war). Sie werden jetzt mit Vektoren erneut übertragen; bereits berechnete Abschnitte kosten kein Guthaben.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyFailed'] = 'KI-Antwort: Der API-Key konnte nicht erzeugt werden (der Indexierungs-Key braucht die Berechtigung keys:manage). Bitte in den Zugangsdaten einen Key mit der Berechtigung inference:text eintragen. %s';
 $GLOBALS['TL_LANG']['ps_messages']['semanticNotReady'] = 'Semantische Suche: Sie ist in den Zugangsdaten noch nicht vollständig eingerichtet (Häkchen, API-Keys für Indexierung und Suche). Bis dahin sucht das Modul nur im Volltext.';
 $GLOBALS['TL_LANG']['ps_messages']['purpose_indexing'] = 'Indexierung';

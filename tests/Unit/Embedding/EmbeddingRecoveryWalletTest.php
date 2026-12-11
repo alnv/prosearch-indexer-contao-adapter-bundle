@@ -42,4 +42,28 @@ final class EmbeddingRecoveryWalletTest extends TestCase
         self::assertSame(['https://bluebot.test/api/v1/wallets/prosearch', 'https://bluebot.test/v1/embeddings'], array_column($this->bluebotRequests, 'url'));
         self::assertSame(['ok'], $this->bluebotRequests[1]['body']['input']);
     }
+
+    public function testCatchUpAllQueuesEveryDocumentWithoutVectorsInBatches(): void
+    {
+        $settings = $this->embeddingSettings();
+        $client = new BluebotClient($this->bluebotHttp(fn (): MockResponse => new JsonMockResponse([])));
+        $indices = $this->createMock(IndicesRepository::class);
+        $indices->method('findDocumentsWithoutVectors')->willReturnOnConsecutiveCalls([1, 2], [3], []);
+        $indices->expects(self::exactly(2))->method('requeue')->willReturnCallback(static fn (array $ids): int => \count($ids));
+        $recovery = new EmbeddingRecovery($settings, $this->bluebotFor($settings), new WalletService($client), $this->createStub(EmbeddingBlocker::class), $indices);
+
+        self::assertSame(3, $recovery->catchUpAll());
+        self::assertSame([], $this->bluebotRequests, 'no bluebot request');
+    }
+
+    public function testCatchUpAllWaitsForCorrectedCredentials(): void
+    {
+        $settings = $this->embeddingSettings(['embeddingsBlocked' => EmbeddingSettings::BLOCKED_AUTH]);
+        $client = new BluebotClient($this->bluebotHttp(fn (): MockResponse => new JsonMockResponse([])));
+        $indices = $this->createMock(IndicesRepository::class);
+        $indices->expects(self::never())->method('requeue');
+        $recovery = new EmbeddingRecovery($settings, $this->bluebotFor($settings), new WalletService($client), $this->createStub(EmbeddingBlocker::class), $indices);
+
+        self::assertSame(0, $recovery->catchUpAll());
+    }
 }

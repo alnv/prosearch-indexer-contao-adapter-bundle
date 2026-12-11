@@ -38,6 +38,7 @@ $GLOBALS['TL_LANG']['ps_messages']['chatScopeMissing'] = 'Il manque à la clé A
 $GLOBALS['TL_LANG']['ps_messages']['chatScopesTooMany'] = 'La clé API « réponse IA » a plus de droits que nécessaire (%s). Recommandé : uniquement inference:text.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyMissing'] = 'Réponse IA : la clé API avec le droit inference:text manque dans les identifiants.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyCreated'] = 'Réponse IA : la clé API (droit inference:text) a été créée et enregistrée chiffrée dans les identifiants.';
+$GLOBALS['TL_LANG']['ps_messages']['vectorsCatchUp'] = 'Recherche sémantique : %d documents ont été transférés sans vecteurs (p. ex. avant l’enregistrement de la clé API). Ils sont maintenant transférés à nouveau avec vecteurs ; les passages déjà calculés ne consomment pas de crédit.';
 $GLOBALS['TL_LANG']['ps_messages']['chatKeyFailed'] = 'Réponse IA : la clé API n’a pas pu être créée (la clé d’indexation nécessite le droit keys:manage). Saisissez une clé avec le droit inference:text dans les identifiants. %s';
 $GLOBALS['TL_LANG']['ps_messages']['semanticNotReady'] = 'Recherche sémantique : elle n’est pas encore entièrement configurée dans les identifiants (case à cocher, clés API d’indexation et de recherche). D’ici là, le module recherche uniquement en plein texte.';
 $GLOBALS['TL_LANG']['ps_messages']['purpose_indexing'] = 'l’indexation';

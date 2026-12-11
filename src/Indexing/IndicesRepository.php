@@ -115,6 +115,8 @@ class IndicesRepository
 
             if (null !== $chunks) {
                 $data['chunk_count'] = \count($chunks);
+                // new chunks: the vectors in the search index no longer match (backfill transfers them again)
+                $data['embedding_status'] = '';
             }
 
             if ($row) {
@@ -224,6 +226,7 @@ class IndicesRepository
                 // forces a new comparison on the next crawl
                 'checksum' => '',
                 'chunk_count' => \count($chunks),
+                'embedding_status' => '',
                 'sync_status' => SyncStatus::PENDING,
                 'sync_attempts' => 0,
                 'sync_error' => '',
@@ -300,6 +303,20 @@ class IndicesRepository
     {
         return array_map('intval', $this->connection->fetchFirstColumn(
             'SELECT id FROM ' . self::TABLE . " WHERE embedding_status='pending' AND state=? AND sync_status=?" . (null !== $rootId ? ' AND rootId=' . (int)$rootId : '') . ' ORDER BY id LIMIT ' . max(1, $limit),
+            [States::ACTIVE, SyncStatus::DONE],
+        ));
+    }
+
+    /**
+     * Transferred documents with chunks whose vectors are not (completely) in the search index: pending or
+     * transferred while the semantic search had no API key yet.
+     *
+     * @return list<int>
+     */
+    public function findDocumentsWithoutVectors(int $limit = 500): array
+    {
+        return array_map('intval', $this->connection->fetchFirstColumn(
+            'SELECT id FROM ' . self::TABLE . " WHERE embedding_status<>'done' AND chunk_count>0 AND state=? AND sync_status=? ORDER BY id LIMIT " . max(1, $limit),
             [States::ACTIVE, SyncStatus::DONE],
         ));
     }

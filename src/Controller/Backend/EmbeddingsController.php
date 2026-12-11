@@ -84,12 +84,6 @@ class EmbeddingsController extends AbstractController
         return $this->handle($request, false, null, fn(): array => $this->account->topups($this->string($request->query->all(), 'cursor') ?: null, $request->query->getBoolean('refresh')));
     }
 
-    #[Route(path: '/wallet/{credentialId}/ledger', name: 'wallet_ledger', defaults: self::WALLET_ROUTE, requirements: self::CREDENTIAL_ID, methods: ['GET'])]
-    public function ledger(Request $request): Response
-    {
-        return $this->handle($request, false, null, fn(): array => $this->account->ledger($this->string($request->query->all(), 'cursor') ?: null, $request->query->getBoolean('refresh')));
-    }
-
     #[Route(path: '/wallet/{credentialId}/topups/{id}', name: 'wallet_topup', defaults: self::WALLET_ROUTE, requirements: self::CREDENTIAL_ID + ['id' => '[A-Za-z0-9_\-]{1,64}'], methods: ['GET'])]
     public function topup(Request $request, string $id): Response
     {

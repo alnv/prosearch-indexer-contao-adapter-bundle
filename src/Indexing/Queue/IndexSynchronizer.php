@@ -224,6 +224,10 @@ class IndexSynchronizer
                         $operation['_embedding'] = $complete ? self::EMBEDDING_DONE : self::EMBEDDING_PENDING;
                     } elseif (null !== $embedding && $chunksReady && $this->indexingService->hasVectors($index)) {
                         $operation['_embedding'] = self::EMBEDDING_PENDING;
+                    } elseif ($chunksReady && [] !== ($documentChunks ?? [])) {
+                        // transferred without vectors (semantic search off, no API key yet): a former "done"
+                        // no longer applies, the catch-up after saving the credentials finds these documents
+                        $operation['_embedding'] = '';
                     }
 
                     $operations[] = $operation;

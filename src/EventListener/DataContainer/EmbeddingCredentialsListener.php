@@ -17,6 +17,7 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Controller\Backend\EmbeddingsContro
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingBlocker;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingCache;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingPricing;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingRecovery;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\IndexVectorInspector;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
@@ -62,6 +63,7 @@ class EmbeddingCredentialsListener
         private readonly Connection           $connection,
         private readonly RouterInterface      $router,
         private readonly ?BluebotAccount      $account = null,
+        private readonly ?EmbeddingRecovery   $recovery = null,
     )
     {
     }
@@ -192,6 +194,11 @@ class EmbeddingCredentialsListener
         $this->checkScopes($indexingKey, $searchKey);
         $this->checkChatKey();
         $this->checkEngineAndIndices();
+
+        // the key works: documents transferred without vectors (e.g. before the key existed) are caught up
+        if (null !== $this->recovery && $this->engine->get()->supportsVectors && ($queued = $this->recovery->catchUpAll()) > 0) {
+            Message::addInfo(Messages::get('vectorsCatchUp', $queued));
+        }
     }
 
     /**

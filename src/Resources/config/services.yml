@@ -195,7 +195,6 @@ services:
     arguments:
       $cache: '@?cache.app'
 
-  Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\PackageRecommender: ~
 
   Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\BluebotAccount:
     public: true

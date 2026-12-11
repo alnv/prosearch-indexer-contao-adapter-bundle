@@ -465,6 +465,12 @@ $GLOBALS['TL_DCA']['tl_search_credentials'] = [
             'eval' => ['doNotCopy' => true, 'doNotShow' => true],
             'sql' => "varchar(64) NOT NULL default ''"
         ],
+        // ids of all API keys this project ever used (JSON role => ids): the usage of a shared account is
+        // shown per project, also for replaced keys
+        'bluebotKeyHistory' => [
+            'eval' => ['doNotCopy' => true, 'doNotShow' => true],
+            'sql' => 'text NULL'
+        ],
         'embeddingsBlocked' => [
             'eval' => ['doNotCopy' => true],
             'sql' => "varchar(16) NOT NULL default ''"

@@ -5,18 +5,14 @@ declare(strict_types=1);
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Bluebot\Exception\BluebotException;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ChatPricing;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Chat\ChatSettings;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingBlocker;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingCache;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingPricing;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingRecovery;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\PackageRecommender;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\LicenseProvider;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Security\SecretBox;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\AnswerLogRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Stats\SearchStatsRepository;
 use Doctrine\DBAL\Connection;
 use Symfony\Contracts\Cache\CacheInterface;
@@ -27,6 +23,7 @@ class BluebotAccount
     public const int CACHE_TTL = 60;
     public const string WALLET = 'embedding';
     public const array PERIODS = ['7d', '30d', 'month', '12m'];
+    public const array KEY_ROLES = ['indexing', 'search', 'chat'];
 
     public function __construct(
         private readonly EmbeddingSettings    $settings,
@@ -35,7 +32,6 @@ class BluebotAccount
         private readonly WalletService        $wallet,
         private readonly EmbeddingCache       $embeddingCache,
         private readonly EmbeddingPricing     $pricing,
-        private readonly PackageRecommender   $recommender,
         private readonly EmbeddingRecovery    $recovery,
         private readonly EmbeddingBlocker     $blocker,
         private readonly IndicesRepository    $indices,
@@ -43,9 +39,6 @@ class BluebotAccount
         private readonly SecretBox            $secretBox,
         private readonly Connection           $connection,
         private readonly ?CacheInterface      $cache = null,
-        private readonly ?AnswerLogRepository $answerLog = null,
-        private readonly ?ChatPricing         $chatPricing = null,
-        private readonly ?ChatSettings        $chatSettings = null,
     )
     {
     }
@@ -86,7 +79,6 @@ class BluebotAccount
         }
 
         $data['price'] = ['per_million' => $this->pricing->getPricePerMillion(), 'currency' => $this->pricing->getCurrency()];
-        $data['recommendation'] = $this->recommendation($data['packages'], (float)($data['wallet']['available'] ?? 0), $local, $refresh);
 
         return $data;
     }
@@ -106,12 +98,17 @@ class BluebotAccount
             '12m' => new \DateTimeImmutable('first day of -11 months midnight', $tz),
         };
 
-        $query = ['model' => $this->settings->getModel(), 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')];
+        $roles = $this->projectKeyIds();
+        $projectIds = array_values(array_unique(array_merge(...array_values($roles))));
+        // one account can serve several projects: only the usage of the keys of this project is shown
+        $scope = [] !== $projectIds ? ['api_key_id' => implode(',', $projectIds)] : [];
+        $query = ['model' => $this->settings->getModel(), 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')] + $scope;
         $connection = $this->bluebot->indexingConnection();
+        $cacheScope = [] !== $scope ? '_' . substr(hash('sha256', $scope['api_key_id']), 0, 12) : '';
         // 12 months are shown per month: bluebot keeps single usage records only for the last months and
         // archives older ones as monthly totals, which group_by=month includes.
         $monthly = '12m' === $period;
-        $rows = $this->cached('usage_' . ($monthly ? 'month' : 'day') . '_' . $period, $refresh, function () use ($connection, $query, $monthly): array {
+        $rows = $this->cached('usage_' . ($monthly ? 'month' : 'day') . '_' . $period . $cacheScope, $refresh, function () use ($connection, $query, $monthly): array {
             if (!$monthly) {
                 return $this->client->usage($connection, $query + ['group_by' => 'day']);
             }
@@ -136,7 +133,7 @@ class BluebotAccount
                 return ['data' => array_values($byMonth)];
             }
         });
-        $keys = $this->cached('usage_key_' . $period, $refresh, fn(): array => $this->client->usage($connection, $query + ['group_by' => 'api_key']));
+        $keys = $this->cached('usage_key_' . $period . $cacheScope, $refresh, fn(): array => $this->client->usage($connection, $query + ['group_by' => 'api_key']));
 
         $byBucket = [];
 
@@ -155,16 +152,20 @@ class BluebotAccount
             $totals['cost'] += (float)($row['cost'] ?? 0);
         }
 
-        $ids = $this->keyIds();
-        $split = ['indexing' => null, 'search' => null, 'other' => null];
+        $split = ['indexing' => null, 'search' => null, 'chat' => null, 'other' => null];
 
         foreach ((array)($keys['data'] ?? []) as $row) {
             $id = (string)($row['api_key'] ?? $row['api_key_id'] ?? '');
-            $part = match (true) {
-                '' !== $ids['indexing'] && $id === $ids['indexing'] => 'indexing',
-                '' !== $ids['search'] && $id === $ids['search'] => 'search',
-                default => 'other',
-            };
+            $part = 'other';
+
+            foreach (self::KEY_ROLES as $role) {
+                if (\in_array($id, $roles[$role], true)) {
+                    $part = $role;
+
+                    break;
+                }
+            }
+
             $split[$part] ??= ['requests' => 0, 'tokens' => 0, 'cost' => 0.0];
             $split[$part]['requests'] += (int)($row['requests'] ?? 0);
             $split[$part]['tokens'] += (int)($row['total_tokens'] ?? 0);
@@ -181,18 +182,17 @@ class BluebotAccount
             'series' => $series,
             'totals' => $totals,
             'split' => $split,
-            'split_available' => '' !== $ids['indexing'] || '' !== $ids['search'],
+            'split_available' => [] !== $projectIds,
+            // project: usage of the keys of this project; account: key ids unknown, usage of all projects
+            'scope' => [] !== $projectIds ? 'project' : 'account',
+            // archived months (older than about 6 months) only exist as account totals without keys
+            'archive_excluded' => [] !== $projectIds && $monthly,
         ];
     }
 
     public function topups(?string $cursor = null, bool $refresh = false): array
     {
         return $this->wallet->topups($this->bluebot->indexingConnection(), $cursor, $refresh);
-    }
-
-    public function ledger(?string $cursor = null, bool $refresh = false): array
-    {
-        return $this->wallet->ledger($this->bluebot->indexingConnection(), $cursor, $refresh);
     }
 
     public function invoice(string $id): array
@@ -272,7 +272,10 @@ class BluebotAccount
             $message = $e->getMessage();
         }
 
-        return ['search_key' => '' !== $this->bluebot->getSearchKey(), 'message' => $message];
+        // documents transferred before the account existed get their vectors now
+        $requeued = $this->recovery->catchUpAll();
+
+        return ['search_key' => '' !== $this->bluebot->getSearchKey(), 'message' => $message, 'requeued' => $requeued];
     }
 
     public function createSearchKey(string $host = ''): void
@@ -299,9 +302,10 @@ class BluebotAccount
 
     public function keyIds(bool $resolve = true): array
     {
-        $ids = ['indexing' => $this->bluebot->getIndexingKeyId(), 'search' => $this->bluebot->getSearchKeyId()];
+        $ids = ['indexing' => $this->bluebot->getIndexingKeyId(), 'search' => $this->bluebot->getSearchKeyId(), 'chat' => $this->bluebot->getChatKeyId()];
+        $complete = '' !== $ids['indexing'] && ('' !== $ids['search'] || '' === $this->bluebot->getSearchKey()) && ('' !== $ids['chat'] || '' === $this->bluebot->getChatKey());
 
-        if (!$resolve || ('' !== $ids['indexing'] && ('' !== $ids['search'] || '' === $this->bluebot->getSearchKey()))) {
+        if (!$resolve || $complete) {
             return $ids;
         }
 
@@ -324,6 +328,8 @@ class BluebotAccount
                 $ids['indexing'] = $update['bluebotApiKeyId'] = (string)$key['id'];
             } elseif ('' === $ids['search'] && '' !== $this->bluebot->getSearchKey() && str_starts_with($this->bluebot->getSearchKey(), $prefix)) {
                 $ids['search'] = $update['bluebotSearchApiKeyId'] = (string)$key['id'];
+            } elseif ('' === $ids['chat'] && '' !== $this->bluebot->getChatKey() && str_starts_with($this->bluebot->getChatKey(), $prefix)) {
+                $ids['chat'] = $update['bluebotChatApiKeyId'] = (string)$key['id'];
             }
         }
 
@@ -332,6 +338,72 @@ class BluebotAccount
         }
 
         return $ids;
+    }
+
+    /**
+     * Ids of all keys this project uses or used, per role (current keys and the history in
+     * tl_search_credentials.bluebotKeyHistory). New ids are added to the history.
+     *
+     * @return array{indexing: list<string>, search: list<string>, chat: list<string>}
+     */
+    public function projectKeyIds(bool $resolve = true): array
+    {
+        try {
+            $current = $this->keyIds($resolve);
+        } catch (\Throwable) {
+            $current = ['indexing' => $this->bluebot->getIndexingKeyId(), 'search' => $this->bluebot->getSearchKeyId(), 'chat' => $this->bluebot->getChatKeyId()];
+        }
+
+        $credentials = $this->licenseProvider->getCredentials();
+        $history = self::decodeKeyHistory(\is_array($credentials) ? ($credentials['bluebotKeyHistory'] ?? null) : null);
+        $merged = self::mergeKeyHistory($history, $current);
+
+        if ($merged !== $history && \is_array($credentials) && isset($credentials['id'])) {
+            try {
+                $this->storeKeys(['bluebotKeyHistory' => json_encode($merged, JSON_THROW_ON_ERROR)]);
+            } catch (\Throwable) {
+                // column not created yet (database update pending): the current keys are used
+            }
+        }
+
+        return $merged;
+    }
+
+    /**
+     * @return array{indexing: list<string>, search: list<string>, chat: list<string>}
+     */
+    public static function decodeKeyHistory(mixed $value): array
+    {
+        $data = \is_string($value) && '' !== $value ? json_decode($value, true) : null;
+        $history = [];
+
+        foreach (self::KEY_ROLES as $role) {
+            $ids = \is_array($data) && \is_array($data[$role] ?? null) ? $data[$role] : [];
+            $history[$role] = array_values(array_unique(array_filter(array_map('strval', array_filter($ids, 'is_scalar')), static fn(string $id): bool => '' !== $id && \strlen($id) <= 64)));
+        }
+
+        return $history;
+    }
+
+    /**
+     * Adds the current key ids (role => id) to the history, keeps the order and avoids duplicates.
+     *
+     * @param array{indexing: list<string>, search: list<string>, chat: list<string>} $history
+     * @param array<string, string>                                                   $current
+     *
+     * @return array{indexing: list<string>, search: list<string>, chat: list<string>}
+     */
+    public static function mergeKeyHistory(array $history, array $current): array
+    {
+        foreach (self::KEY_ROLES as $role) {
+            $id = (string)($current[$role] ?? '');
+
+            if ('' !== $id && !\in_array($id, $history[$role], true)) {
+                $history[$role][] = $id;
+            }
+        }
+
+        return $history;
     }
 
     /**
@@ -349,7 +421,6 @@ class BluebotAccount
         }
 
         $stats['searches'] = $this->searchStatistics();
-        $stats['monthly_content_tokens'] = $this->monthlyContentTokens($stats);
 
         return $stats;
     }
@@ -390,119 +461,6 @@ class BluebotAccount
         }
 
         return ['last_30_days' => $searches, 'monthly' => round($monthly, 1), 'avg_chars' => round((float)($row['chars'] ?? 0), 1), 'hit_rate' => round($hitRate, 3), 'hit_rate_source' => $source, 'hybrid' => $hybrid];
-    }
-
-    private function monthlyContentTokens(array $stats): array
-    {
-        try {
-            $row = $this->connection->fetchAssociative(
-                'SELECT COALESCE(SUM(t.tokens), 0) AS tokens, (SELECT MIN(tstamp) FROM ' . IndicesRepository::CHUNK_TABLE . ' WHERE tstamp>0) AS first'
-                . ' FROM (SELECT c.hash, MAX(c.token_count) AS tokens FROM ' . IndicesRepository::CHUNK_TABLE . ' c INNER JOIN ' . IndicesRepository::TABLE . " i ON i.id=c.pid AND i.state='active' WHERE c.tstamp>=? GROUP BY c.hash) t",
-                [time() - 30 * 86400],
-            ) ?: [];
-        } catch (\Throwable) {
-            return ['tokens' => 0, 'assumed' => false];
-        }
-
-        if ((int)($row['first'] ?? 0) > time() - 30 * 86400) {
-            return ['tokens' => (int)round((int)($stats['chunk_tokens'] ?? 0) * 0.2), 'assumed' => true];
-        }
-
-        return ['tokens' => (int)($row['tokens'] ?? 0), 'assumed' => false];
-    }
-
-    private function recommendation(array $packages, float $available, array $local, bool $refresh): array
-    {
-        $queryTokens = null;
-        $queryTokensSource = 'estimated';
-
-        // billed tokens per search request of the search key (last 30 days)
-        try {
-            $ids = $this->keyIds();
-
-            if ('' !== $ids['search']) {
-                $usage = $this->cached('usage_search_30d', $refresh, fn(): array => $this->client->usage($this->bluebot->indexingConnection(), [
-                    'model' => $this->settings->getModel(), 'group_by' => 'api_key', 'api_key_id' => $ids['search'], 'from' => (new \DateTimeImmutable('-30 days'))->format('Y-m-d'),
-                ]));
-                $row = (array)($usage['data'][0] ?? []);
-
-                if ((int)($row['requests'] ?? 0) >= 10) {
-                    $queryTokens = (int)$row['total_tokens'] / (int)$row['requests'];
-                    $queryTokensSource = 'measured';
-                }
-            }
-        } catch (BluebotException) {
-            // estimate below
-        }
-
-        if (null === $queryTokens) {
-            $instruction = $this->settings->getQueryInstruction();
-            $queryTokens = ceil(max(1.0, (float)($local['searches']['avg_chars'] ?? 0)) / 3.5) + ('' !== $instruction ? ceil(mb_strlen('Instruct: ' . $instruction . "\nQuery: ") / 4) : 0) + 2;
-        }
-
-        $recommendation = $this->recommender->recommend([
-                'packages' => array_map(static fn(array $p): array => ['id' => (string)$p['id'], 'amount' => (float)$p['amount'], 'credit' => (float)($p['credit'] ?? $p['amount']), 'validity_months' => (int)($p['validity_months'] ?? 12)], $packages),
-                'price_per_million' => $this->pricing->getPricePerMillion(),
-                'available' => $available,
-                'missing_tokens' => (int)($local['missing_tokens'] ?? 0),
-                'token_ratio' => $local['token_ratio'] ?? null,
-                'monthly_content_tokens' => (int)($local['monthly_content_tokens']['tokens'] ?? 0),
-                'monthly_searches' => (float)($local['searches']['monthly'] ?? 0),
-                'query_tokens' => (float)$queryTokens,
-                'cache_hit_rate' => (float)($local['searches']['hit_rate'] ?? 0),
-                'months' => (int)($packages[0]['validity_months'] ?? 12),
-            ] + ($chat = $this->chatInput($local)));
-
-        $recommendation['query_tokens'] = round((float)$queryTokens, 1);
-        $recommendation['query_tokens_source'] = $queryTokensSource;
-        $recommendation['monthly_content_assumed'] = (bool)($local['monthly_content_tokens']['assumed'] ?? false);
-        $recommendation['monthly_searches'] = (float)($local['searches']['monthly'] ?? 0);
-        $recommendation['hit_rate_source'] = (string)($local['searches']['hit_rate_source'] ?? 'estimated');
-        $recommendation['chat_source'] = $chat['chat_source'] ?? null;
-
-        return $recommendation;
-    }
-
-    private function chatInput(array $local): array
-    {
-        if (null === $this->answerLog || null === $this->chatPricing) {
-            return [];
-        }
-
-        $since = time() - 30 * 86400;
-        $usage = $this->answerLog->usageSince($since);
-
-        try {
-            $modules = (int)$this->connection->fetchOne("SELECT COUNT(*) FROM tl_module WHERE type IN ('prosearch', 'prosearch_type_ahead') AND psSemanticSearch='1' AND psAiAnswer='1'");
-        } catch (\Throwable) {
-            $modules = 0;
-        }
-
-        if (0 === $modules && 0 === $usage['requests']) {
-            return [];
-        }
-
-        if ($usage['requests'] >= 20) {
-            $coveredDays = max(1.0, (time() - max($usage['first'], $since)) / 86400);
-            $answers = $usage['requests'] / min(30.0, $coveredDays) * 30;
-            $cacheRate = 1 - $usage['billed'] / $usage['requests'];
-            $source = 'measured';
-        } else {
-            $answers = (float)($local['searches']['monthly'] ?? 0);
-            $cacheRate = (float)($local['searches']['hit_rate'] ?? 0);
-            $source = 'estimated';
-        }
-
-        $cost = $usage['billed'] >= 10
-            ? $this->chatPricing->costOf($usage['prompt_tokens'], $usage['completion_tokens'])
-            : $this->chatPricing->costOf(($this->chatSettings?->getContextTokens() ?? 3000) + 500, 600);
-
-        return [
-            'chat_monthly_answers' => $answers,
-            'chat_cache_rate' => $cacheRate,
-            'chat_cost_per_answer' => null === $cost ? null : ($usage['billed'] >= 10 ? $cost / $usage['billed'] : $cost),
-            'chat_source' => $source,
-        ];
     }
 
     private function storeKeys(array $data): void

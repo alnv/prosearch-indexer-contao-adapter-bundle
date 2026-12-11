@@ -201,22 +201,6 @@
     background: var(--ps-soft);
 }
 
-.ps-emb__package--recommended {
-    border: 2px solid var(--ps-accent);
-}
-
-.ps-emb__badge {
-    position: absolute;
-    top: -10px;
-    right: 12px;
-    padding: 1px 8px;
-    background: var(--ps-accent);
-    color: #fff;
-    border-radius: 999px;
-    font-size: .75rem;
-    font-weight: 600;
-}
-
 .ps-emb__package-amount {
     font-size: 1.5rem;
     font-weight: 600;
@@ -224,19 +208,6 @@
 
 .ps-emb__package .tl_submit {
     margin-top: auto;
-}
-
-.ps-emb__calc {
-    margin: 12px 0 0;
-    font-size: .85rem;
-}
-
-.ps-emb__calc dt {
-    font-weight: 600;
-}
-
-.ps-emb__calc dd {
-    margin: 0 0 6px;
 }
 
 .ps-emb__form {

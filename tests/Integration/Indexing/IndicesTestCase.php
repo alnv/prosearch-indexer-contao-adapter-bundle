@@ -35,6 +35,8 @@ abstract class IndicesTestCase extends DatabaseTestCase
     {
         (new IndicesChunksMigration($this->connection, $this->repository))->run();
         (new IndicesUniqueUrlMigration($this->connection))->run();
+        // created by Contao from the DCA (not by a migration)
+        $this->connection->executeStatement("ALTER TABLE tl_indices ADD embedding_status VARCHAR(16) DEFAULT '' NOT NULL");
     }
 
     /**

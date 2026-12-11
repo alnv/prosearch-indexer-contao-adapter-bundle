@@ -11,7 +11,6 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingCache;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingPricing;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingRecovery;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\EmbeddingSettings;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Embedding\PackageRecommender;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Proxy\LicenseProvider;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Tests\Unit\Embedding\EmbeddingTestTrait;
@@ -44,7 +43,7 @@ final class BluebotAccountWalletTest extends TestCase
 
             return new MockResponse(json_encode($data, JSON_THROW_ON_ERROR));
         }));
-        $account = new BluebotAccount($settings, $this->bluebotFor($settings), $client, new WalletService($client), new EmbeddingCache($db), new EmbeddingPricing($client, $settings, $this->bluebotFor($settings)), new PackageRecommender(), $this->createStub(EmbeddingRecovery::class), $this->createStub(EmbeddingBlocker::class), $this->createStub(IndicesRepository::class), $this->createStub(LicenseProvider::class), $this->secretBox(), $db);
+        $account = new BluebotAccount($settings, $this->bluebotFor($settings), $client, new WalletService($client), new EmbeddingCache($db), new EmbeddingPricing($client, $settings, $this->bluebotFor($settings)), $this->createStub(EmbeddingRecovery::class), $this->createStub(EmbeddingBlocker::class), $this->createStub(IndicesRepository::class), $this->createStub(LicenseProvider::class), $this->secretBox(), $db);
 
         self::assertSame([$expected], array_column($account->overview()['packages'], 'id'));
     }
@@ -62,7 +61,7 @@ final class BluebotAccountWalletTest extends TestCase
         $recovery->expects(self::once())->method('run')->with(true)->willReturn($catchUp);
         $blocker = $this->createMock(EmbeddingBlocker::class);
         $blocker->expects(self::once())->method('clear');
-        $account = new BluebotAccount($settings, $this->bluebotFor($settings), $client, new WalletService($client), new EmbeddingCache($db), new EmbeddingPricing($client, $settings, $this->bluebotFor($settings)), new PackageRecommender(), $recovery, $blocker, $this->createStub(IndicesRepository::class), $this->createStub(LicenseProvider::class), $this->secretBox(), $db);
+        $account = new BluebotAccount($settings, $this->bluebotFor($settings), $client, new WalletService($client), new EmbeddingCache($db), new EmbeddingPricing($client, $settings, $this->bluebotFor($settings)), $recovery, $blocker, $this->createStub(IndicesRepository::class), $this->createStub(LicenseProvider::class), $this->secretBox(), $db);
 
         self::assertSame(['status' => 'pending'], $account->topupStatus('topup'));
         self::assertSame(['status' => 'completed', 'catch_up' => $catchUp], $account->topupStatus('topup'));
@@ -88,7 +87,7 @@ final class BluebotAccountWalletTest extends TestCase
         });
         $licence = $this->createStub(LicenseProvider::class);
         $licence->method('getCredentials')->willReturn(['id' => 1, 'type' => 'licence']);
-        $account = new BluebotAccount($settings, $this->bluebotFor($settings), $client, new WalletService($client), new EmbeddingCache($db), new EmbeddingPricing($client, $settings, $this->bluebotFor($settings)), new PackageRecommender(), $this->createStub(EmbeddingRecovery::class), $this->createStub(EmbeddingBlocker::class), $this->createStub(IndicesRepository::class), $licence, $box, $db);
+        $account = new BluebotAccount($settings, $this->bluebotFor($settings), $client, new WalletService($client), new EmbeddingCache($db), new EmbeddingPricing($client, $settings, $this->bluebotFor($settings)), $this->createStub(EmbeddingRecovery::class), $this->createStub(EmbeddingBlocker::class), $this->createStub(IndicesRepository::class), $licence, $box, $db);
 
         $result = $account->confirmRecover('test-recover-token', 'www.example.org');
 

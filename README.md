@@ -186,11 +186,27 @@ eintragen.
 1. **ProSearch → Zugangsdaten** → Lizenz bearbeiten → **Semantische Suche aktivieren** und speichern.
 2. In der Palette **Semantische Suche und KI** erscheint jetzt **Guthaben aufladen** → Konto anlegen und per
    E-Mail-Code bestätigen. Die API-Keys werden automatisch und verschlüsselt gespeichert. Anschließend ein Paket kaufen.
-3. Index neu aufbauen: `vendor/bin/contao-console prosearch:index:rebuild --force`
+3. Schon indexierte Seiten erhalten ihre Vektoren automatisch: Nach dem Verbinden des Kontos bzw. dem Speichern
+   der API-Keys werden alle ohne Vektoren übertragenen Dokumente erneut in die Warteschlange gestellt, der Cronjob
+   berechnet die fehlenden Vektoren und überträgt sie. Ein Neuaufbau des Index ist nicht nötig.
 4. Im Frontend-Modul **Semantische Suche verwenden** und optional **KI-Antwort anzeigen** aktivieren.
 
 Ohne Guthaben oder bei einer Störung fällt die Suche automatisch auf die normale Volltextsuche zurück; die KI-Antwort
 entfällt dann einfach.
+
+#### Ein Konto für mehrere Projekte (z. B. Agenturen)
+
+Ein Konto der KI-Cloud kann beliebig viele Projekte versorgen. Im zweiten und jedem weiteren Projekt unter
+**Guthaben aufladen** statt „Konto anlegen“ **Bestehendes Konto verbinden** wählen: Nach Eingabe des Codes aus der
+E-Mail erhält das Projekt eigene API-Keys (mit der Domain im Namen); die Keys der anderen Projekte bleiben gültig.
+
+- **Guthaben:** gehört dem Konto. Der Verbrauch aller Projekte wird davon abgezogen; Aufladungen und Rechnungen
+  laufen auf den Kontoinhaber.
+- **Verbrauch:** Jedes Projekt zeigt nur den Verbrauch seiner eigenen Keys, auch früherer (das Projekt merkt sich
+  alle Key-IDs). Monate, die älter als etwa ein halbes Jahr sind, führt die KI-Cloud nur noch als Kontosumme; sie
+  fehlen in der Projektansicht.
+- **Rechte:** Die Keys eines Projekts haben volle Kontorechte. Redakteur:innen von Kundenprojekten daher die Rechte
+  „Guthaben kaufen“ und „Konto verwalten“ nicht geben.
 
 > **Datenschutz:** Für semantische Suche und KI-Antwort gehen Seiteninhalte und Suchanfragen an bluebot AI Cloud
 > (Verarbeitung in der EU). Bitte in der Datenschutzerklärung erwähnen und einen AVV abschließen. KI-Antworten sind
@@ -462,7 +478,7 @@ Richtwerte für die KI-Funktionen:
 - **Semantische Suche:** sehr günstig. Eine Website mit rund 35 Seiten kostet einmalig etwa 0,02 € für die
   Aufbereitung; unveränderte Inhalte werden nie erneut berechnet. 1 Mio. Suchanfragen kosten etwa 3–4 €.
 - **KI-Antwort:** Kosten pro Antwort abhängig vom Umfang; gleiche Fragen werden aus dem Cache beantwortet. Die
-  Analyse zeigt die tatsächlichen Kosten, das Wallet empfiehlt ein passendes Paket.
+  Analyse zeigt die tatsächlichen Kosten.
 
 Ist das Guthaben aufgebraucht, läuft die normale Suche ohne Unterbrechung weiter.
 

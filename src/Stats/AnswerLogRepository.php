@@ -127,34 +127,6 @@ class AnswerLogRepository
     }
 
     /**
-     * Requested answers since $since (package recommendation): requests, served from the cache, billed
-     * (requests with tokens, incl. "no answer"), their tokens and the first entry.
-     *
-     * @return array{requests: int, cached: int, billed: int, prompt_tokens: int, completion_tokens: int, first: int}
-     */
-    public function usageSince(int $since): array
-    {
-        try {
-            $row = $this->connection->fetchAssociative(
-                "SELECT COUNT(*) AS requests, SUM(cached='1') AS cached, SUM(prompt_tokens>0) AS billed, SUM(prompt_tokens) AS prompt_tokens,"
-                . ' SUM(completion_tokens) AS completion_tokens, MIN(tstamp) AS first FROM ' . self::TABLE . ' WHERE tstamp>=?',
-                [$since],
-            ) ?: [];
-        } catch (\Throwable) {
-            $row = [];
-        }
-
-        return [
-            'requests' => (int)($row['requests'] ?? 0),
-            'cached' => (int)($row['cached'] ?? 0),
-            'billed' => (int)($row['billed'] ?? 0),
-            'prompt_tokens' => (int)($row['prompt_tokens'] ?? 0),
-            'completion_tokens' => (int)($row['completion_tokens'] ?? 0),
-            'first' => (int)($row['first'] ?? 0),
-        ];
-    }
-
-    /**
      * Search terms whose answers were rated with thumbs down (or up), most ratings first.
      *
      * @return list<array{keyword: string, ratings: int, up: int, down: int, last: int}>

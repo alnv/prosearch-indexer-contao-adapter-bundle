@@ -13,6 +13,11 @@ use Symfony\Contracts\Cache\ItemInterface;
 
 class EmbeddingPricing
 {
+    /**
+     * Converts the built-in tokenizer (an approximation) into billed tokens until a measured ratio exists.
+     */
+    public const float DEFAULT_TOKEN_FACTOR = 1.3;
+
     private const int TTL = 86400;
     private const int ERROR_TTL = 600;
 
