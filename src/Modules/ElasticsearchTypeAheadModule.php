@@ -16,6 +16,10 @@ class ElasticsearchTypeAheadModule extends Module
 
     protected $strTemplate = 'mod_elasticsearch_type_ahead';
 
+    private static array $arrOutputCounter = [];
+
+    private string $strOutputSuffix = '';
+
     public function generate(): string
     {
         if (System::getContainer()->get('request_stack')->getCurrentRequest()->get('_scope') == 'backend') {
@@ -39,7 +43,9 @@ class ElasticsearchTypeAheadModule extends Module
 
         $strKeywords = trim(Input::get('keywords'));
 
-        $this->Template->uniqueId = $this->id;
+        $this->strOutputSuffix = $this->getOutputSuffix();
+
+        $this->Template->uniqueId = $this->id . $this->strOutputSuffix;
         $this->Template->rootPageId = $objPage->rootId;
         $this->Template->redirect = $this->getRedirectUrl();
         $this->Template->isResultPage = $this->isResultsPage();
@@ -107,7 +113,7 @@ class ElasticsearchTypeAheadModule extends Module
 
     private function getElementId(): string
     {
-        return 'id_search_' . $this->id;
+        return 'id_search_' . $this->id . $this->strOutputSuffix;
     }
 
     protected function loadAssets(): void
@@ -134,5 +140,17 @@ class ElasticsearchTypeAheadModule extends Module
         $objCombiner = new Combiner();
         $objCombiner->add('bundles/alnvprosearchindexercontaoadapter/elasticsearch_type_ahead.scss');
         $GLOBALS['TL_HEAD']['elasticsearch_type_ahead'] = '<link href="' . $objCombiner->getCombinedFile() . '" rel="stylesheet">';
+    }
+
+    /**
+     * Suffix that keeps IDs unique when the same module is rendered more than once
+     * on a page (e.g. desktop and mobile). The first output keeps the plain IDs.
+     */
+    protected function getOutputSuffix(): string
+    {
+        $intId = (int) $this->id;
+        self::$arrOutputCounter[$intId] = (self::$arrOutputCounter[$intId] ?? 0) + 1;
+
+        return self::$arrOutputCounter[$intId] > 1 ? '_' . self::$arrOutputCounter[$intId] : '';
     }
 }

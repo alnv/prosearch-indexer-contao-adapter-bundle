@@ -25,22 +25,26 @@ class Opensearch extends AbstractAdapter
     protected array $arrAnalyzer = [
         "german" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
-            "filter" => ["lowercase", "german_stopwords", "german_stemmer"]
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
+            "filter" => ["lowercase", "german_stopwords", "german_normalization", "german_stemmer"]
         ],
         "english" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
             "filter" => ["lowercase", "english_stopwords", "english_stemmer"]
         ],
         "french" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
-            "filter" => ["lowercase", "french_stopwords", "french_stemmer"]
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
+            "filter" => ["french_elision", "lowercase", "french_stopwords", "french_stemmer"]
         ],
         "contao" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
             "filter" => ["lowercase"]
         ]
     ];
@@ -180,8 +184,9 @@ class Opensearch extends AbstractAdapter
 
     protected function createMapping(?string $rootId = null): void
     {
-        $strAnalyzer = $this->arrOptions['analyzer'] ?? 'standard';
-        $strIndex = $this->getIndexName($rootId ?: ($this->arrOptions['rootPageId'] ?? 0));
+        $rootId = $rootId ?: ($this->arrOptions['rootPageId'] ?? 0);
+        $strAnalyzer = $this->getIndexAnalyzer($rootId);
+        $strIndex = $this->getIndexName($rootId);
 
         $arrAnalyzer = $this->arrAnalyzer ?? [];
 
@@ -232,6 +237,11 @@ class Opensearch extends AbstractAdapter
                                 "type" => "stemmer",
                                 "language" => "french"
                             ],
+                            'french_elision' => [
+                                'type' => 'elision',
+                                'articles_case' => true,
+                                'articles' => ['l', 'm', 't', 'qu', 'n', 's', 'j', 'd', 'c', 'jusqu', 'quoiqu', 'lorsqu', 'puisqu']
+                            ],
                             'english_stopwords' => [
                                 "type" => "stop",
                                 "stopwords" => ["_english_"]
@@ -251,6 +261,7 @@ class Opensearch extends AbstractAdapter
                     'properties' => [
                         'autocomplete' => [
                             'type' => 'text',
+                            'fielddata' => true,
                             'analyzer' => 'autocomplete'
                         ],
                         'title' => $textMappingWithAutocomplete,
@@ -436,7 +447,7 @@ class Opensearch extends AbstractAdapter
         ];
 
         $strRootPageId = $this->arrOptions['rootPageId'] ?? 0;
-        $strAnalyzer = $this->arrOptions['analyzer'] ?? 'standard';
+        $strAnalyzer = $this->getIndexAnalyzer($strRootPageId);
 
         if (!$strIndexName) {
             $strIndexName = $this->getIndexName($strRootPageId);
@@ -451,11 +462,11 @@ class Opensearch extends AbstractAdapter
                 'aggs' => [
                     'autocomplete' => [
                         'terms' => [
-                            'field' => 'autocomplete.keyword',
+                            'field' => 'autocomplete',
                             'order' => [
                                 '_count' => 'desc'
                             ],
-                            'include' => $strQuery . '.*'
+                            'include' => $this->getAutocompleteIncludePattern($strQuery)
                         ]
                     ]
                 ],
@@ -473,7 +484,6 @@ class Opensearch extends AbstractAdapter
                             'field' => 'autocomplete',
                             'size' => 1,
                             'gram_size' => 3,
-                            'analyzer' => $strAnalyzer,
                             'direct_generator' => [
                                 [
                                     'field' => 'autocomplete',
@@ -528,7 +538,7 @@ class Opensearch extends AbstractAdapter
         ];
 
         $strRootPageId = $this->arrOptions['rootPageId'] ?? 0;
-        $strAnalyzer = $this->arrOptions['analyzer'] ?? 'standard';
+        $strAnalyzer = $this->getIndexAnalyzer($strRootPageId);
 
         if (!$strIndexName) {
             $strIndexName = $this->getIndexName($strRootPageId);
@@ -567,11 +577,11 @@ class Opensearch extends AbstractAdapter
                 'aggs' => [
                     'autocomplete' => [
                         'terms' => [
-                            'field' => 'autocomplete.keyword',
+                            'field' => 'autocomplete',
                             'order' => [
                                 '_count' => 'desc'
                             ],
-                            'include' => $strQuery . '.*'
+                            'include' => $this->getAutocompleteIncludePattern($strQuery)
                         ]
                     ]
                 ],
@@ -582,7 +592,6 @@ class Opensearch extends AbstractAdapter
                             'field' => 'autocomplete',
                             'size' => 1,
                             'gram_size' => 3,
-                            'analyzer' => $strAnalyzer,
                             'direct_generator' => [
                                 [
                                     'field' => 'autocomplete',

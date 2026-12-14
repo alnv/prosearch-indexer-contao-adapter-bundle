@@ -5,7 +5,11 @@
 
 .autoComplete_wrapper > input {
   border: 0;
-  outline: none;
+}
+
+.autoComplete_wrapper > input:focus-visible {
+  outline: 2px solid var(--ps-focus-color, #005fcc);
+  outline-offset: -2px;
 }
 
 .autoComplete_wrapper > ul {
@@ -30,6 +34,8 @@
   display: block;
   opacity: 0;
   transform: scale(0);
+  /* also hide the closed list from screen readers */
+  visibility: hidden;
 }
 
 .autoComplete_wrapper > ul > li {
@@ -69,4 +75,7 @@
 
 .autoComplete_wrapper > ul > li[aria-selected="true"] {
   background-color: rgba(123, 123, 123, 0.1);
+  /* active option (aria-activedescendant) must be clearly visible */
+  outline: 2px solid var(--ps-focus-color, #005fcc);
+  outline-offset: -2px;
 }

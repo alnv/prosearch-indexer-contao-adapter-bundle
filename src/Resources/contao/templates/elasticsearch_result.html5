@@ -12,7 +12,7 @@
             </div>
         <?php endif; ?>
         <div class="text">
-            <p class="title"><strong><?= $this->title ?></strong></p>
+            <p class="title" role="heading" aria-level="3"><strong><?= $this->title ?></strong></p>
             <?php if ($this->description): ?>
                 <p class="description"><?= $this->description ?></p>
             <?php endif; ?>

@@ -1,18 +1,28 @@
 <?php $this->extend('block_unsearchable'); ?>
 <?php $this->block('content'); ?>
+<?php
+$strVisibleLabel = $GLOBALS['TL_LANG']['MSC']['searchInputLabel'] ?? '';
+$strHiddenLabel = ($GLOBALS['TL_LANG']['MSC']['searchInputHiddenLabel'] ?? '') ?: $this->keywordLabel;
+// Visually hidden, but available to screen readers (inline, so it also works with psPreventCssLoading)
+$strSrOnly = 'position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0';
+?>
 
 <div id="<?= $this->elementId ?>" class="elasticsearch-container" v-bind:class="{loading_results: loading}">
 
-    <form<?php if ($this->action): ?> action="<?= $this->action ?>"<?php endif; ?> method="GET" ref="form">
+    <form<?php if ($this->action): ?> action="<?= $this->action ?>"<?php endif; ?> method="GET" ref="form" role="search">
         <div class="elasticsearch-input">
-            <?php if ($strLabelText = ($GLOBALS['TL_LANG']['MSC']['searchInputLabel'] ?? '')): ?>
-                <label v-if="!didYouMean.length" for="ctrl_keywords_<?= $this->uniqueId ?>"><?= $strLabelText ?></label>
+            <?php if ($strVisibleLabel): ?>
+                <label for="ctrl_keywords_<?= $this->uniqueId ?>"><?= $strVisibleLabel ?></label>
+            <?php else: ?>
+                <label for="ctrl_keywords_<?= $this->uniqueId ?>" class="ps-visually-hidden" style="<?= $strSrOnly ?>"><?= $strHiddenLabel ?></label>
             <?php endif; ?>
-            <label v-if="didYouMean && didYouMean.length"><?= $GLOBALS['TL_LANG']['MSC']['didYouMeanLabel'] ?> <a @keyup.enter.stop.prevent="setDidYouMeanToKeyword" @click.stop.prevent="setDidYouMeanToKeyword" href="#" role="button"><span>{{ didYouMean[0] }}</span></a>?</label>
-            <input type="search" autocomplete="off" v-model="keywords" name="keywords" id="ctrl_keywords_<?= $this->uniqueId ?>" value="<?= $this->keyword ?>" spellcheck=false autocorrect="off" autocomplete="off" autocapitalize="off">
-            <button type="submit" id="ctrl_submit_<?= $this->uniqueId ?>" @click="submitSearch" @keyup.enter="submitSearch" tabindex="0" class="elasticsearch-input-button">
+            <p v-if="didYouMean && didYouMean.length" class="did-you-mean"><?= $GLOBALS['TL_LANG']['MSC']['didYouMeanLabel'] ?> <a @click.stop.prevent="setDidYouMeanToKeyword" href="#" role="button"><span>{{ didYouMean[0] }}</span></a>?</p>
+            <div class="autoComplete_wrapper">
+                <input type="search" v-model="keywords" name="keywords" id="ctrl_keywords_<?= $this->uniqueId ?>" value="<?= $this->keyword ?>" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off">
+            </div>
+            <button type="submit" id="ctrl_submit_<?= $this->uniqueId ?>" @click="submitSearch" class="elasticsearch-input-button">
                 <img v-if="!loading" src="<?= ($GLOBALS['TL_LANG']['MSC']['searchButtonIcon'] ?? '') ?>" alt="<?= $this->search ?>">
-                <img v-else src="<?= ($GLOBALS['TL_LANG']['MSC']['searchButtonLoadingIcon'] ?? '') ?>" alt="">
+                <img v-else src="<?= ($GLOBALS['TL_LANG']['MSC']['searchButtonLoadingIcon'] ?? '') ?>" alt="<?= $this->search ?>">
                 <?php if ($strButtonText = ($GLOBALS['TL_LANG']['MSC']['searchButtonLabel'] ?? '')): ?>
                     <span><?= $strButtonText ?></span>
                 <?php endif; ?>
@@ -20,15 +30,19 @@
         </div>
     </form>
 
+    <div class="ps-visually-hidden" style="<?= $strSrOnly ?>" role="status" aria-live="polite" aria-atomic="true">{{ statusMessage }}</div>
+
     <?php if ($this->isResultPage): ?>
         <div class="suggest-results" v-if="results.length && keywords">
             <p class="suggest-results-for"><?= ($GLOBALS['TL_LANG']['MSC']['searchResultsForLabel'] ?? '') ?><span>{{ keywords }}</span></p>
-            <p v-if="didYouMean.length" class="suggest-results-mean"><?= $GLOBALS['TL_LANG']['MSC']['didYouMeanLabel'] ?> <a @keyup.enter.stop.prevent="setDidYouMeanToKeyword" @click.stop.prevent="setDidYouMeanToKeyword" href="#"><span>{{ didYouMean[0] }}</span></a>?</p>
+            <p v-if="didYouMean.length" class="suggest-results-mean"><?= $GLOBALS['TL_LANG']['MSC']['didYouMeanLabel'] ?> <a @click.stop.prevent="setDidYouMeanToKeyword" href="#" role="button"><span>{{ didYouMean[0] }}</span></a>?</p>
         </div>
         <div class="search-results" v-if="results.length && keywords">
-            <div v-for="result in results" v-html="result.template" class="result-hit" @click="sendStat"></div>
+            <ul class="search-results-list" aria-label="<?= \Contao\StringUtil::specialchars($GLOBALS['TL_LANG']['MSC']['searchResultsListLabel'] ?? '') ?>">
+                <li v-for="result in results" v-html="result.template" class="result-hit" @click="sendStat"></li>
+            </ul>
             <?php if ($this->perPage): ?>
-            <button v-if="loadMoreButton" class="elasticsearch-more-button" @click.stop.prevent="loadMoreResults" @keyup.enter.stop.prevent="loadMoreResults"><span><?= ($GLOBALS['TL_LANG']['MSC']['searchResultsMoreButton'] ?? '') ?></span></button>
+            <button v-if="loadMoreButton" type="button" class="elasticsearch-more-button" @click.stop.prevent="loadMoreResults"><span><?= ($GLOBALS['TL_LANG']['MSC']['searchResultsMoreButton'] ?? '') ?></span></button>
             <?php endif; ?>
         </div>
         <div v-if="!results.length && keywords && !loading && submitted" class="no-search-results">

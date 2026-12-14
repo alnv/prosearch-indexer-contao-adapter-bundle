@@ -17,6 +17,10 @@ class ElasticsearchModule extends Module
 
     protected $strTemplate = 'mod_elasticsearch';
 
+    private static array $arrOutputCounter = [];
+
+    private string $strOutputSuffix = '';
+
     public function generate(): string
     {
 
@@ -41,7 +45,9 @@ class ElasticsearchModule extends Module
 
         $this->loadAssets();
 
-        $this->Template->uniqueId = $this->id;
+        $this->strOutputSuffix = $this->getOutputSuffix();
+
+        $this->Template->uniqueId = $this->id . $this->strOutputSuffix;
         $this->Template->rootPageId = $objPage->rootId;
         $this->Template->elementId = $this->getElementId();
         $this->Template->redirect = $this->getRedirectUrl();
@@ -96,7 +102,7 @@ class ElasticsearchModule extends Module
 
     protected function getElementId(): string
     {
-        return 'id_search_' . $this->id;
+        return 'id_search_' . $this->id . $this->strOutputSuffix;
     }
 
     protected function getKeywords(): string
@@ -127,5 +133,17 @@ class ElasticsearchModule extends Module
         $objCombiner = new Combiner();
         $objCombiner->add('bundles/alnvprosearchindexercontaoadapter/elasticsearch.scss');
         $GLOBALS['TL_HEAD']['elasticsearch-custom'] = '<link href="' . $objCombiner->getCombinedFile() . '" rel="stylesheet">';
+    }
+
+    /**
+     * Suffix that keeps IDs unique when the same module is rendered more than once
+     * on a page (e.g. desktop and mobile). The first output keeps the plain IDs.
+     */
+    protected function getOutputSuffix(): string
+    {
+        $intId = (int) $this->id;
+        self::$arrOutputCounter[$intId] = (self::$arrOutputCounter[$intId] ?? 0) + 1;
+
+        return self::$arrOutputCounter[$intId] > 1 ? '_' . self::$arrOutputCounter[$intId] : '';
     }
 }
