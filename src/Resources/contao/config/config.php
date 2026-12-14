@@ -27,8 +27,8 @@ ArrayUtil::arrayInsert($GLOBALS['BE_MOD'], 3, [
             // credit of the AI cloud (link in the palette "Semantische Suche und KI", only with the semantic search enabled)
             CredentialsWallet::KEY => [CredentialsWallet::class, 'render'],
         ],
-        'categories' => [
-            'name' => 'categories',
+        'ps_categories' => [
+            'name' => 'ps_categories',
             'tables' => [
                 'tl_ps_categories'
             ]
