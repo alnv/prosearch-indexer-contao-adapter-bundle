@@ -1,9 +1,12 @@
 <?php
 
+use Contao\DC_Table;
+
 $GLOBALS['TL_DCA']['tl_synonyms'] = [
     'config' => [
-        'dataContainer' => 'Table',
+        'dataContainer' => DC_Table::class,
         'enableVersioning' => true,
+        'backendSearchIgnore' => true,
         'sql' => [
             'keys' => [
                 'id' => 'primary'
@@ -29,7 +32,7 @@ $GLOBALS['TL_DCA']['tl_synonyms'] = [
         ],
         'operations' => [
             'edit' => [
-                'icon' => 'header.svg',
+                'icon' => 'edit.svg',
                 'href' => 'act=edit'
             ],
             'copy' => [
@@ -39,7 +42,7 @@ $GLOBALS['TL_DCA']['tl_synonyms'] = [
             'delete' => [
                 'href' => 'act=delete',
                 'icon' => 'delete.svg',
-                'attributes' => 'onclick="if(!confirm(\'' . $GLOBALS['TL_LANG']['MSC']['deleteConfirm'] . '\'))return false;Backend.getScrollOffset()"'
+                'attributes' => 'onclick="if(!confirm(\'' . ($GLOBALS['TL_LANG']['MSC']['deleteConfirm'] ?? '') . '\'))return false;Backend.getScrollOffset()"'
             ],
             'show' => [
                 'href' => 'act=show',

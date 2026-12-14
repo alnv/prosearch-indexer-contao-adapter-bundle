@@ -2,32 +2,23 @@
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Search;
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Adapter;
 use Contao\CoreBundle\Search\Indexer\IndexerException;
 use Contao\FilesModel;
 use Contao\StringUtil;
 use Fusonic\OpenGraph\Consumer;
 use Contao\Validator;
+use Contao\PageModel;
 use Contao\CoreBundle\Search\Document;
 use Symfony\Component\DomCrawler\Crawler;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Text;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Options;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\IndicesModel;
-use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Elasticsearch;
 
-/**
- *
- */
 class Indices extends Searcher
 {
 
-    /**
-     * @param Document $document
-     * @param array $meta
-     * @throws \Elastic\Elasticsearch\Exception\ClientResponseException
-     * @throws \Elastic\Elasticsearch\Exception\MissingParameterException
-     * @throws \Elastic\Elasticsearch\Exception\ServerResponseException
-     */
     public function __construct(Document $document, array $meta = [])
     {
 
@@ -68,8 +59,7 @@ class Indices extends Searcher
         $strUrl = strtok($strUrl, '?');
 
         $arrCanonicalUrls = $this->objCrawler->filterXpath("//link[@rel='canonical']")->extract(['href']);
-        if (is_array($arrCanonicalUrls) && !empty($arrCanonicalUrls) && isset($arrCanonicalUrls[0])) {
-
+        if (!empty($arrCanonicalUrls) && isset($arrCanonicalUrls[0])) {
             $strCanonicalUrl = $arrCanonicalUrls[0];
             $strCanonicalUrl = StringUtil::decodeEntities($strCanonicalUrl);
             $strCanonicalUrl = strtok($strCanonicalUrl, '?');
@@ -79,8 +69,6 @@ class Indices extends Searcher
             }
         }
 
-        $objIndicesModel = IndicesModel::findByUrl($strUrl);
-
         $arrSearchTypes = [];
         foreach ($this->objCrawler->filterXpath("//meta[@name='search:type']")->extract(['content']) as $strType) {
             foreach (explode(',', $strType) as $strCategoryType) {
@@ -88,8 +76,14 @@ class Indices extends Searcher
             }
         }
 
+        $objIndicesModel = IndicesModel::findByUrl($strUrl);
         if (!$objIndicesModel) {
             $objIndicesModel = new IndicesModel();
+        }
+
+        $arrSettings = StringUtil::deserialize($objIndicesModel->settings, true);
+        if (in_array('preventIndex', $arrSettings)) {
+            return;
         }
 
         $arrImages = [];
@@ -97,35 +91,44 @@ class Indices extends Searcher
             if (!$objImage->url) {
                 continue;
             }
+
             $arrFragments = parse_url($objImage->url);
             $strPath = ltrim($arrFragments['path'], '/');
+
             if ($objFile = FilesModel::findByPath($strPath)) {
                 $strUuid = StringUtil::binToUuid($objFile->uuid);
             } else {
                 $strUuid = $strPath;
             }
+
             if (in_array($strUuid, $arrImages)) {
                 continue;
             }
+
             $arrImages[] = $strUuid;
         }
 
-        $objPage = \PageModel::findByPk($meta['pageId']);
+        $objPage = PageModel::findByPk($meta['pageId']);
         $objPage->loadDetails();
 
+        if (!in_array('preventIndexMetadata', $arrSettings)) {
+            $objIndicesModel->images = \serialize($arrImages);
+            $objIndicesModel->title = Text::tokenize($this->getTitle($objPageObject));
+            $objIndicesModel->description = Text::tokenize($this->getDescription($objPageObject));
+        }
+
         $objIndicesModel->url = $strUrl;
-        $objIndicesModel->tstamp = time();
+        $objIndicesModel->markContentChanged();
         $objIndicesModel->state = States::ACTIVE;
         $objIndicesModel->language = $strLanguage;
         $objIndicesModel->types = $arrSearchTypes;
         $objIndicesModel->pageId = $objPage->id;
-        $objIndicesModel->images = serialize($arrImages);
-        $objIndicesModel->document = serialize($arrDocument);
+        $objIndicesModel->document = \serialize($arrDocument);
         $objIndicesModel->domain = $document->getUri()->getHost();
-        $objIndicesModel->title = Text::tokenize($this->getTitle($objPageObject));
-        $objIndicesModel->description = Text::tokenize($this->getDescription($objPageObject));
         $objIndicesModel->doc_type = 'page';
         $objIndicesModel->origin_url = '';
+        $objIndicesModel->groups = $meta['groups'] ?? '';
+        $objIndicesModel->protected = $meta['protected'] ?? '';
         $objIndicesModel->save();
 
         new MicroDataDispatcher($document, $objIndicesModel->id);
@@ -134,10 +137,10 @@ class Indices extends Searcher
         $objOptions->setLanguage($strLanguage);
         $objOptions->setRootPageId($objPage->rootId);
 
-        (new Elasticsearch($objOptions->getOptions()))->indexDocuments($objIndicesModel->id);
+        (new Adapter())->getInstance($objOptions->getOptions())->indexDocuments($objIndicesModel->id);
     }
 
-    protected function getDescription($objPageObject)
+    protected function getDescription($objPageObject): string
     {
 
         if ($objPageObject->description) {
@@ -152,7 +155,7 @@ class Indices extends Searcher
         return '';
     }
 
-    protected function getTitle($objPageObject)
+    protected function getTitle($objPageObject): string
     {
 
         if ($objPageObject->title) {

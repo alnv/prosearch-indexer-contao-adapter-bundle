@@ -2,11 +2,16 @@
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Adapter;
 
-/**
- *
- */
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Credentials;
+
 class Options
 {
+
+    /**
+     * @var array|bool
+     */
+    protected array|bool $arrCredentials = [];
+
     /**
      * @var string
      */
@@ -16,6 +21,26 @@ class Options
      * @var string
      */
     protected string $language = '';
+
+    /**
+     * @var bool
+     */
+    protected bool $useOpenAi = false;
+
+    /**
+     * @var array
+     */
+    protected array $categories = [];
+
+    /**
+     * @var integer
+     */
+    protected int $openAiRelevanceScore = 0;
+
+    /**
+     * @var string
+     */
+    protected string $openAiAssistant = '';
 
     /**
      * @var string
@@ -35,7 +60,7 @@ class Options
     /**
      * @var bool
      */
-    protected bool $useUseRichSnippets = false;
+    protected bool $useRichSnippets = false;
 
     /**
      * @var int
@@ -53,12 +78,21 @@ class Options
     protected int $perPage = 100;
 
 
+    public function __construct()
+    {
+        $objCredentials = new Credentials();
+        $this->arrCredentials = $objCredentials->getCredentials();
+    }
+
     /**
      * @param string $strAnalyzer
      * @return void
      */
-    public function setAnalyzer(string $strAnalyzer = 'contao'): void
+    public function setAnalyzer(string $strAnalyzer = ''): void
     {
+        if (!$strAnalyzer) {
+            $strAnalyzer = $this->arrCredentials['analyzer'] ?? '';
+        }
 
         $this->analyzer = $strAnalyzer;
     }
@@ -69,18 +103,49 @@ class Options
      */
     public function setLanguage(string $strLanguage = ''): void
     {
-
         $this->language = $strLanguage;
+    }
+
+    /**
+     * @param string $strOpenAiAssistant
+     * @return void
+     */
+    public function setOpenAiAssistant(string $strOpenAiAssistant = ''): void
+    {
+        $this->openAiAssistant = $strOpenAiAssistant;
+    }
+
+    /**
+     * @param bool $useAi
+     * @return void
+     */
+    public function setUseOpenAi(bool $useAi = false): void
+    {
+        $this->useOpenAi = $useAi;
+    }
+
+    /**
+     * @param array $arrCategories
+     * @return void
+     */
+    public function setCategories(array $arrCategories = []): void
+    {
+        $this->categories = $arrCategories;
     }
 
     /**
      * @param $strRootId
      * @return void
      */
-    public function setRootPageId($strRootId): void
+    public function setRootPageId($strRootId = null): void
     {
 
-        $this->rootPageId = $strRootId;
+        $strUseSingleDocument = (bool)($this->arrCredentials['singleDocument'] ?? '');
+        if ($strUseSingleDocument) {
+            return;
+        }
+
+        $this->rootPageId = (int)$strRootId;
     }
 
     /**
@@ -89,18 +154,16 @@ class Options
      */
     public function setPerPage(int $strPerPage = 100): void
     {
-
         $this->perPage = $strPerPage;
     }
 
     /**
-     * @param string $strDomain
+     * @param string $strDomains
      * @return void
      */
-    public function setDomain(string $strDomain = ""): void
+    public function setDomain(string $strDomains = ''): void
     {
-
-        $this->domain = $strDomain ?: \Environment::get('host');
+        $this->domain = $strDomains ?: '';
     }
 
     /**
@@ -109,7 +172,6 @@ class Options
      */
     public function setFuzzy(bool $blnFuzzy): void
     {
-
         $this->fuzzy = $blnFuzzy;
     }
 
@@ -119,8 +181,7 @@ class Options
      */
     public function setUseRichSnippets(bool $blnUseRichSnippets): void
     {
-
-        $this->useUseRichSnippets = $blnUseRichSnippets;
+        $this->useRichSnippets = $blnUseRichSnippets;
     }
 
     /**
@@ -129,7 +190,6 @@ class Options
      */
     public function setOpenDocumentsInBrowser(bool $blnOpenDocumentsInBrowser = true): void
     {
-
         $this->openDocumentsInBrowser = $blnOpenDocumentsInBrowser;
     }
 
@@ -139,8 +199,16 @@ class Options
      */
     public function setMinKeywordLength(int $wordLength = 4): void
     {
-
         $this->minKeywordLength = $wordLength;
+    }
+
+    /**
+     * @param int $openAiRelevanceScore
+     * @return void
+     */
+    public function setOpenAiRelevanceScore(int $openAiRelevanceScore = 0): void
+    {
+        $this->openAiRelevanceScore = $openAiRelevanceScore;
     }
 
     /**
@@ -155,10 +223,14 @@ class Options
             'rootPageId' => $this->rootPageId,
             'perPage' => $this->perPage,
             'fuzzy' => $this->fuzzy,
+            'useOpenAi' => $this->useOpenAi,
+            'openAiAssistant' => $this->openAiAssistant,
             'openDocumentsInBrowser' => $this->openDocumentsInBrowser,
-            'useUseRichSnippets' => $this->useUseRichSnippets,
+            'useRichSnippets' => $this->useRichSnippets,
             'minKeywordLength' => $this->minKeywordLength,
-            'domain' => $this->domain
+            'domain' => $this->domain,
+            'categories' => $this->categories,
+            'openAiRelevanceScore' => $this->openAiRelevanceScore
         ];
     }
 }

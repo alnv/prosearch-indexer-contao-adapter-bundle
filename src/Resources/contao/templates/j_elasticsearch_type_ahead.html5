@@ -1,0 +1,317 @@
+<script>
+    (function () {
+        const i18n = <?= \json_encode([
+            'loading' => $GLOBALS['TL_LANG']['MSC']['searchStatusLoading'] ?? '',
+            'results' => $GLOBALS['TL_LANG']['MSC']['searchStatusResults'] ?? '',
+            'result' => $GLOBALS['TL_LANG']['MSC']['searchStatusResult'] ?? '',
+            'noResults' => $GLOBALS['TL_LANG']['MSC']['searchStatusNoResults'] ?? '',
+            'suggestions' => $GLOBALS['TL_LANG']['MSC']['searchStatusSuggestions'] ?? '',
+            'suggestion' => $GLOBALS['TL_LANG']['MSC']['searchStatusSuggestion'] ?? '',
+            'suggestionsLabel' => $GLOBALS['TL_LANG']['MSC']['searchSuggestionsLabel'] ?? ''
+        ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+        let objState = {
+            categories: <?= \json_encode((empty($this->categories) ? [] : $this->categories)) ?>,
+            keywords: '<?= $this->keyword ?>',
+            didYouMean: [],
+            results: [],
+            lastSort: '',
+            urls: [],
+            loading: false,
+            submitted: false,
+            autoCompleteJS: null,
+            loadMoreButton: true,
+            statusMessage: ''
+        };
+        new Vue({
+            el: "#<?= $this->elementId ?>",
+            data: function () {
+                return objState
+            },
+            methods: {
+                formatStatus: function (template, count, query) {
+                    let values = count === null ? [query] : [count, query];
+                    return String(template || '').replace(/%s/g, function () {
+                        return values.length ? values.shift() : '';
+                    });
+                },
+                announce: function (message) {
+                    // Clear first, so the same text is announced again
+                    this.statusMessage = '';
+                    this.$nextTick(function () {
+                        this.statusMessage = message;
+                    }.bind(this));
+                },
+                announceResults: function (count, query, singular, plural) {
+                    if (!count) {
+                        this.announce(this.formatStatus(i18n.noResults, null, query));
+                    } else if (count === 1) {
+                        this.announce(this.formatStatus(singular, null, query));
+                    } else {
+                        this.announce(this.formatStatus(plural, count, query));
+                    }
+                },
+                setAutoComplete: function () {
+                    if (this.autoCompleteJS) {
+                        return;
+                    }
+                    let self = this;
+                    let type = '<?php if ($this->psAutoCompletionType == 'advanced'): ?>results<?php else: ?>autocompletion<?php endif; ?>';
+                    let fetchUrl = '/elastic/search/' + type + '?query=';
+                    this.autoCompleteJS = new autoComplete({
+                        selector: "#ctrl_keywords_<?= $this->uniqueId ?>",
+                        placeHolder: "<?= $this->keywordLabel ?>",
+                        threshold: <?= $this->minKeywordLength ?>,
+                        debounce: 800,
+                        submit: true,
+                        // The wrapper div is part of the template. Without the library wrapper,
+                        // role="combobox" and aria-expanded are set on the input itself (ARIA 1.2).
+                        wrapper: false,
+                        data: {
+                            src: async function (query) {
+                                self.didYouMean = [];
+                                try {
+                                    self.loading = true;
+                                    let headers = new Headers();
+                                    headers.append('Accept', 'application/json');
+                                    headers.append('Content-Type', 'application/json');
+                                    const source = await fetch(fetchUrl + query, {
+                                        method: "POST",
+                                        mode: "cors",
+                                        headers: headers,
+                                        cache: "no-cache",
+                                        redirect: "follow",
+                                        credentials: "same-origin",
+                                        referrerPolicy: "same-origin",
+                                        body: JSON.stringify({
+                                            categories: self.categories,
+                                            module: "<?= $this->id ?>",
+                                            root: "<?= $this->rootPageId ?>"
+                                        })
+                                    });
+                                    const data = await source.json();
+                                    let suggests = [];
+                                    for (let i = 0; i < data['results']['hits'].length; i++) {
+                                        let suggest = data['results']['hits'][i];
+                                        suggests.push(suggest.template);
+                                    }
+                                    self.loading = false;
+                                    self.didYouMean = data['results']['didYouMean'] ? data['results']['didYouMean'] : [];
+                                    return suggests;
+                                } catch (error) {
+                                    self.loading = false;
+                                    return error;
+                                }
+                            }
+                        },
+                        searchEngine: function (query, record) {
+                            return record;
+                        },
+                        resultsList: {
+                            id: "ps_suggestions_<?= $this->uniqueId ?>",
+                            maxResults: 30,
+                            tabSelect: true,
+                            noResults: false
+                        },
+                        resultItem: {
+                            id: "ps_suggestion_<?= $this->uniqueId ?>",
+                            highlight: false
+                        },
+                        events: {
+                            input: {
+                                init: function (event) {
+                                    // Fired inside the autoComplete constructor, so objState.autoCompleteJS is not set yet
+                                    let input = event.target;
+                                    // ARIA 1.2: the combobox references the popup with aria-controls
+                                    input.removeAttribute('aria-owns');
+                                    input.setAttribute('aria-autocomplete', 'list');
+                                    input.setAttribute('aria-haspopup', 'listbox');
+                                    let list = document.getElementById('ps_suggestions_<?= $this->uniqueId ?>');
+                                    if (list) {
+                                        list.setAttribute('aria-label', i18n.suggestionsLabel);
+                                    }
+                                },
+                                results: function (event) {
+                                    let count = event.detail && event.detail.results ? event.detail.results.length : 0;
+                                    if (count === 1) {
+                                        self.announce(i18n.suggestion);
+                                    } else if (count > 1) {
+                                        self.announce(self.formatStatus(i18n.suggestions, count, ''));
+                                    }
+                                },
+                                <?php if ($this->psAutoCompletionType == 'simple'): ?>
+                                selection: (event) => {
+                                    objState.autoCompleteJS.input.value = event.detail.selection.value;
+                                    let results = document.querySelector('#<?= $this->elementId ?>');
+                                    let form = results.querySelector('form');
+                                        form.submit();
+                                },
+                                <?php endif; ?>
+                                keydown(event) {
+                                    let autoCompleteJS = objState.autoCompleteJS;
+                                    switch (event.keyCode) {
+                                        case 40:
+                                        case 38:
+                                            if (!autoCompleteJS.isOpen) {
+                                                break;
+                                            }
+                                            event.preventDefault();
+                                            event.keyCode === 40 ? autoCompleteJS.next() : autoCompleteJS.previous();
+                                            break;
+                                        case 9:
+                                            // Only move through the open list, otherwise Tab leaves the field (WCAG 2.1.2)
+                                            if (autoCompleteJS.isOpen && autoCompleteJS.resultsList.tabSelect) {
+                                                event.preventDefault();
+                                                event.shiftKey ? autoCompleteJS.previous() : autoCompleteJS.next();
+                                            }
+                                            break;
+                                        case 27:
+                                            // Close the list, keep the search term
+                                            if (autoCompleteJS.isOpen) {
+                                                event.preventDefault();
+                                                autoCompleteJS.close();
+                                            }
+                                            break;
+                                        case 13:
+                                            event.preventDefault()
+                                            self.submit();
+                                            objState.autoCompleteJS.close();
+                                            break;
+                                    }
+                                }
+                            }
+                        }
+                    });
+                },
+                submitSearch: function (event) {
+                    <?php if (!$this->redirect): ?>
+                    event.preventDefault();
+                    this.autoCompleteJS.start(this.keywords);
+                    <?php endif; ?>
+                },
+                getSearchResults: function (params) {
+                    this.submitted = true;
+                    <?php if (!$this->isResultPage && $this->redirect): ?>
+                    window.location.href = "<?= $this->redirect ?>?keywords=" + this.keywords;
+                    return;
+                    <?php endif; ?>
+
+                    this.didYouMean = [];
+                    this.loading = true;
+                    this.announce(i18n.loading);
+                    let searchAfter = params && params.hasOwnProperty('searchAfter') && params.searchAfter ? ('&search_after=' + params.searchAfter) : ''
+                    let fetchUrl = '/elastic/search/results?query=' + this.keywords + searchAfter;
+                    this.$http.post(fetchUrl, {
+                            categories: this.categories,
+                            module: "<?= $this->id ?>",
+                            root: "<?= $this->rootPageId ?>",
+                            source: window.location.href
+                        },
+                        {
+                            emulateJSON: true,
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            before: function (request) {
+                                if (this.previousRequest) {
+                                    this.previousRequest.abort();
+                                }
+                                this.previousRequest = request;
+                            }
+                        }
+                    ).then(function (res) {
+
+                        this.loading = false;
+                        let results = res.body.results['hits'] ? res.body.results['hits'] : [];
+
+                        if (params && params.hasOwnProperty('merge') && params.merge) {
+                            for (let i = 0; i < results.length; i++) {
+                                if (!this.urls.includes(results[i]['url'])) {
+                                    this.results.push(results[i]);
+                                } else {
+                                    results.splice(i, 1);
+                                }
+                            }
+
+                        } else {
+                            this.results = [];
+                            for (let i = 0; i < results.length; i++) {
+                                this.results.push(results[i]);
+                                this.urls.push(results[i]['url']);
+                            }
+                        }
+
+                        this.didYouMean = res.body['results']['didYouMean'];
+
+                        if (!results.length) {
+                            this.loadMoreButton = false;
+                        } else {
+                            this.lastSort = results[results.length - 1]['sort'].join()
+                        }
+
+                        this.announceResults(this.results.length, this.keywords, i18n.result, i18n.results);
+
+                    }.bind(this));
+                },
+                setDidYouMeanToKeyword: function () {
+                    this.keywords = this.didYouMean[0];
+                    this.didYouMean = [];
+                    this.autoCompleteJS.start(this.keywords);
+                },
+                sendHrefStat: function (href) {
+                    this.$http.post('/stat/click?query=' + this.keywords, {
+                            url: href,
+                            categories: this.categories
+                        },
+                        {
+                            emulateJSON: true,
+                            'Content-Type': 'application/x-www-form-urlencoded'
+                        }
+                    ).then(function (res) {
+                        //
+                    });
+                },
+                sendStat: function (e) {
+                    let href = e.currentTarget.querySelector('a').href;
+                    if (!href) {
+                        return;
+                    }
+                    this.sendHrefStat(href);
+                },
+                loadMoreResults: function () {
+                    this.getSearchResults({
+                        'searchAfter': this.lastSort,
+                        'merge': true
+                    })
+                },
+                submit: function () {
+                    let match = this.autoCompleteJS.feedback && this.autoCompleteJS.feedback.hasOwnProperty('cursor') ? this.autoCompleteJS.feedback.matches[this.autoCompleteJS.feedback.cursor] : '';
+                    this.keywords = this.autoCompleteJS.input ? this.autoCompleteJS.input.value : this.keywords;
+
+                    if (match) {
+                        const link = document.createElement("div");
+                        link.innerHTML = match.value;
+                        let a = link.querySelector('a');
+                        if (a) {
+                            this.sendHrefStat(a.href);
+                            window.location.href = a.href;
+                            return;
+                        } else {
+                            this.keywords = match.value
+                        }
+                        this.getSearchResults({})
+                    } else {
+                        this.getSearchResults({})
+                    }
+
+                    <?php if ($this->isResultPage && $this->redirect): ?>
+                    window.location.href = "<?= $this->redirect ?>?keywords=" + this.keywords;
+                    <?php endif; ?>
+                }
+            },
+            mounted: function () {
+                this.setAutoComplete();
+                <?php if ($this->keyword): ?>
+                this.getSearchResults({});
+                <?php endif; ?>
+            }
+        })
+    })();
+</script>

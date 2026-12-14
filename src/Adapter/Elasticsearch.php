@@ -4,53 +4,62 @@ namespace Alnv\ProSearchIndexerContaoAdapterBundle\Adapter;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Authorization;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Credentials;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Logger;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\IndicesModel;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\MicrodataModel;
 use Contao\CoreBundle\Monolog\ContaoContext;
-use Contao\Database;
+use Contao\Environment;
 use Contao\PageModel;
+use Contao\StringUtil;
 use Contao\System;
+use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\ClientBuilder;
 use Psr\Log\LogLevel;
-use Contao\StringUtil;
-use Contao\Environment;
 
 // https://github.com/elastic/elasticsearch-php
-class Elasticsearch extends Adapter
+class Elasticsearch extends AbstractAdapter
 {
 
-    public const INDEX = 'contao_search';
+    public const string INDEX = 'contao_search';
 
-    private string $strSignature = "";
+    protected string $strSignature = "";
 
-    private array $arrCredentials = [];
+    protected array|bool $arrCredentials = [];
 
     protected array $arrAnalyzer = [
         "german" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
-            "filter" => ["lowercase", "german_stopwords", "german_stemmer"]
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
+            "filter" => ["lowercase", "german_stopwords", "german_normalization", "german_stemmer"]
         ],
         "english" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
             "filter" => ["lowercase", "english_stopwords", "english_stemmer"]
+        ],
+        "french" => [
+            "type" => "custom",
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
+            "filter" => ["french_elision", "lowercase", "french_stopwords", "french_stemmer"]
         ],
         "contao" => [
             "type" => "custom",
-            "tokenizer" => "whitespace",
+            "char_filter" => ["html_strip"],
+            "tokenizer" => "standard",
             "filter" => ["lowercase"]
         ]
     ];
 
-    public function connect()
+    public function connect(?string $documentUrl = null): void
     {
-
+        $this->objClient = null;
+        $this->strLicense = '';
         $this->arrCredentials = (new Credentials())->getCredentials();
-
         if ($this->arrCredentials === false) {
-
             return;
         }
 
@@ -60,71 +69,53 @@ class Elasticsearch extends Adapter
             case 'elasticsearch':
                 try {
                     $this->objClient = ClientBuilder::create()
-                        ->setHosts([$this->strSignature['host'] . ($this->strSignature['port'] ? ':' . $this->strSignature['port'] : '')])
-                        ->setBasicAuthentication($this->strSignature['username'], $this->strSignature['password'])
-                        ->setCABundle($this->strSignature['cert'])
+                        ->setHosts([$this->arrCredentials['host'] . ($this->arrCredentials['port'] ? ':' . $this->arrCredentials['port'] : '')])
+                        ->setBasicAuthentication($this->arrCredentials['username'], $this->arrCredentials['password'])
+                        ->setCABundle($this->arrCredentials['cert'])
                         ->build();
                 } catch (\Exception $objError) {
-                    System::getContainer()
-                        ->get('monolog.logger.contao')
-                        ->log(LogLevel::ERROR, $objError->getMessage(), ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_ERROR)]);
+                    Logger::set($objError->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
                 }
                 break;
             case 'elasticsearch_cloud':
                 try {
                     $this->objClient = ClientBuilder::create()
-                        ->setElasticCloudId($this->strSignature['cloudid'])
-                        ->setApiKey($this->strSignature['key'])
+                        ->setHosts([$this->arrCredentials['host']])
+                        ->setApiKey($this->arrCredentials['key'])
                         ->build();
                 } catch (\Exception $objError) {
-                    System::getContainer()
-                        ->get('monolog.logger.contao')
-                        ->log(LogLevel::ERROR, $objError->getMessage(), ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_ERROR)]);
-                    exit;
+                    Logger::set($objError->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
                 }
                 break;
             case 'licence':
-                $objAuthorization = new Authorization;
-                $strDomain = Environment::get('httpHost');
-                $arrLicenseKeys = StringUtil::deserialize($this->arrCredentials['keys'], true);
-                if (empty($arrLicenseKeys)) {
-                    $strLicense = $this->arrCredentials['key'] ?? '';
-                } else {
-                    $strLicense = $objAuthorization->pluckKeyFromKeysGlobalByDomain(StringUtil::deserialize($this->arrCredentials['keys'], true), $strDomain);
+                $objAuthorization = new Authorization();
+                $cliDocument = PHP_SAPI === 'cli' && $documentUrl !== null;
+                if ($cliDocument && !parse_url($documentUrl, PHP_URL_HOST)) {
+                    return;
                 }
-                $this->strLicense = $objAuthorization->encodeLicense($strLicense, $strDomain, ($this->arrCredentials['authToken']??''));
+                $domain = $objAuthorization->parseDomain($cliDocument ? $documentUrl : Environment::get('httpHost'));
+                $arrLicenseKeys = StringUtil::deserialize($this->arrCredentials['keys'], true);
+
+                if (empty($arrLicenseKeys)) {
+                    $license = $this->arrCredentials['key'] ?? '';
+                } else {
+                    $license = $objAuthorization->pluckKeyFromKeysGlobalByDomain($arrLicenseKeys, $domain, !$cliDocument);
+                }
+
+                if ($license !== '' && $domain !== '' && $domain !== ':') {
+                    $this->strLicense = $objAuthorization->encodeLicense($license, $domain, ($this->arrCredentials['authToken'] ?? ''));
+                }
                 return;
         }
 
         if (!$this->strSignature) {
             $this->objClient = null;
         }
-
-        if (!$this->objClient) {
-
-            System::getContainer()
-                ->get('monolog.logger.contao')
-                ->log(LogLevel::ERROR, 'No connection to the server could be established', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_ERROR)]);
-        }
     }
 
-    /**
-     * @param $strIndicesId
-     * @return string
-     */
-    protected function getRootIdFromIndicesId($strIndicesId): string
+    public function getClient(): Client|null
     {
-
-        if ($objIndicesModel = IndicesModel::findByPk($strIndicesId)) {
-            $objPage = \PageModel::findByPk($objIndicesModel->pageId);
-
-            if ($objPage) {
-                $objPage->loadDetails();
-                return $objPage->rootId;
-            }
-        }
-
-        return '';
+        return $this->objClient;
     }
 
     public function deleteDatabases(): void
@@ -133,7 +124,6 @@ class Elasticsearch extends Adapter
         $this->connect();
 
         $objRoots = PageModel::findPublishedRootPages();
-
         if (!$objRoots) {
             return;
         }
@@ -151,105 +141,81 @@ class Elasticsearch extends Adapter
                 }
 
             } catch (\Exception $objError) {
-                System::getContainer()
-                    ->get('monolog.logger.contao')
-                    ->log(LogLevel::ERROR, $objError->getMessage(), ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
+                Logger::set($objError->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
             }
         }
-
-        Database::getInstance()->prepare('DELETE FROM tl_indices')->execute();
-        Database::getInstance()->prepare('DELETE FROM tl_microdata')->execute();
     }
 
     public function deleteDatabase($strIndex): void
     {
-
-        $objCurl = curl_init();
-        curl_setopt($objCurl, CURLOPT_URL, "http://" . ($this->arrCredentials['host'] ?? '') . ":" . ($this->arrCredentials['port'] ?? '') . "/" . $strIndex);
-        curl_setopt($objCurl, CURLOPT_CUSTOMREQUEST, 'DELETE');
-
-        if ($this->arrCredentials['username'] && $this->arrCredentials['password']) {
-            curl_setopt($objCurl, CURLOPT_HTTPHEADER, array('Authorization:Basic ' . base64_encode($this->arrCredentials['username'] . ':' . $this->arrCredentials['password'])));
-        }
-
-        curl_exec($objCurl);
-        curl_close($objCurl);
-    }
-
-    public function getIndexName($strRootId): string
-    {
-
-        return Elasticsearch::INDEX . '_' . $this->strSignature . ($strRootId ? '_' . $strRootId : '');
-    }
-
-    public function getClient()
-    {
-
-        return $this->objClient;
-    }
-
-    public function deleteIndex($strIndicesId): void
-    {
-        $this->connect();
-
-        $strIndex = $this->getIndexName($this->getRootIdFromIndicesId($strIndicesId));
-
-        $objIndicesModel = IndicesModel::findByPk($strIndicesId);
-        $objMicrodataModel = MicrodataModel::findByPid($strIndicesId);
-
-        if (!$objIndicesModel) {
-            return;
+        if (!$this->getClient()) {
+            $this->connect();
         }
 
         if (!$this->getClient()) {
-
-            if ((new Proxy($this->strLicense))->deleteDocument($strIndex, $strIndicesId) === false) {
-                return;
-            }
-
-        } else {
-
-            $this->clientDelete($strIndex, $strIndicesId);
+            throw new \RuntimeException('Elasticsearch client is not available, index "' . $strIndex . '" could not be deleted.');
         }
 
-        if ($objMicrodataModel) {
-            while ($objMicrodataModel->next()) {
-                $objMicrodataModel->delete();
-            }
+        // Use the configured client (works for self-hosted and Elastic Cloud with API key)
+        if (!$this->getClient()->indices()->exists(['index' => $strIndex])->asBool()) {
+            return;
         }
+
+        $this->getClient()->indices()->delete(['index' => $strIndex]);
 
         System::getContainer()
             ->get('monolog.logger.contao')
-            ->log(LogLevel::DEBUG, 'Index (' . $strIndex . ') document with ID ' . $strIndicesId . ' was deleted.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_CRON)]);
-
-        $objIndicesModel->delete();
+            ->log(LogLevel::INFO, 'Index ' . $strIndex . ' was deleted.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
     }
 
-    public function clientDelete($strIndex, $strIndicesId)
+    public function deleteIndex($strIndicesId, bool $onlyMarked = false): bool
     {
+        $objIndicesModel = IndicesModel::findByPk($strIndicesId);
+        if (!$objIndicesModel || ($onlyMarked && $objIndicesModel->state !== States::DELETE)) {
+            return true;
+        }
 
-        if ($this->getClient()->exists(['index' => $strIndex, 'id' => $strIndicesId])->asBool()) {
-            $this->getClient()->deleteByQuery([
-                'index' => $strIndex,
-                'body' => [
-                    'query' => [
-                        'term' => [
-                            'id' => $strIndicesId
-                        ]
-                    ]
-                ]
-            ]);
+        $this->connect((string) $objIndicesModel->url);
+        $strIndex = $this->getDeleteIndexName($objIndicesModel, $onlyMarked);
+
+        if (!$this->getClient()) {
+            if ($this->strLicense === '' || !(new Proxy($this->strLicense))->deleteDocument($strIndex, $strIndicesId)) {
+                return false;
+            }
+
+        } else {
+            $this->clientDelete($strIndex, $strIndicesId);
+        }
+
+        $this->acknowledgeDeletion($objIndicesModel);
+
+        System::getContainer()
+            ->get('monolog.logger.contao')
+            ->log(LogLevel::DEBUG, 'Index (' . $strIndex . ') document with ID ' . $strIndicesId . ' was deleted.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
+
+        return true;
+    }
+
+    public function clientDelete($strIndex, $strIndicesId): void
+    {
+        $params = ['index' => $strIndex, 'id' => $strIndicesId];
+        $exists = $this->getClient()->exists($params);
+        if ($exists->getStatusCode() === 404) {
+            return;
+        }
+        if (!$exists->asBool()) {
+            throw new \RuntimeException('Elasticsearch could not verify the document (HTTP ' . $exists->getStatusCode() . ').');
+        }
+
+        $result = $this->getClient()->delete($params);
+        $ack = $result->asBool() ? $result->asArray() : [];
+        if (($ack['result'] ?? null) !== 'deleted' || (int) ($ack['_shards']['failed'] ?? 0) > 0) {
+            throw new \RuntimeException('Elasticsearch did not acknowledge the document deletion.');
         }
     }
 
-    /**
-     * @param $strIndicesId
-     * @param int $intLimit
-     * @return array
-     */
     public function getIndex($strIndicesId = null, int $intLimit = 5): array
     {
-
         $arrColumn = ['state=?'];
         $arrValue = [States::ACTIVE];
 
@@ -278,19 +244,12 @@ class Elasticsearch extends Adapter
         return $arrDocuments;
     }
 
-    /**
-     * @return void
-     * @throws \Elastic\Elasticsearch\Exception\ClientResponseException
-     * @throws \Elastic\Elasticsearch\Exception\MissingParameterException
-     * @throws \Elastic\Elasticsearch\Exception\ServerResponseException
-     */
-    protected function createMapping()
+    protected function createMapping($rootId = null): void
     {
-
-        $this->connect();
-
-        $strAnalyzer = $this->arrOptions['analyzer'];
-        $strIndex = $this->getIndexName($this->arrOptions['rootPageId']);
+        // indexDocuments() already connected with the document's license domain.
+        $rootId = $rootId ?: ($this->arrOptions['rootPageId'] ?? 0);
+        $strAnalyzer = $this->getIndexAnalyzer($rootId);
+        $strIndex = $this->getIndexName($rootId);
         $arrAnalyzer = $this->arrAnalyzer;
 
         $arrAnalyzer["autocomplete"] = [
@@ -303,29 +262,80 @@ class Elasticsearch extends Adapter
             "index" => $strIndex,
             "body" => [
                 "settings" => [
+                    "number_of_shards" => 1,
+                    "number_of_replicas" => 0,
                     "analysis" => [
                         "analyzer" => $arrAnalyzer,
+                        "char_filter" => [
+                            "german_mapping" => [
+                                "type" => "mapping",
+                                "mappings" => [
+                                    "ä => ae",
+                                    "ö => oe",
+                                    "ü => ue",
+                                    "Ä => Ae",
+                                    "Ö => Oe",
+                                    "Ü => Ue",
+                                    "ß => ss",
+                                    "- => "
+                                ]
+                            ],
+                            "hyphen_to_space" => [
+                                "type" => "mapping",
+                                "mappings" => [
+                                    "- => "
+                                ]
+                            ]
+                        ],
                         "filter" => [
                             "autocomplete" => [
                                 "max_shingle_size" => 4,
                                 "min_shingle_size" => 2,
                                 "type" => "shingle"
                             ],
+                            "decompound_filter" => [
+                                "type" => "word_delimiter",
+                                "preserve_original" => true,
+                                "split_on_numerics" => false,
+                                "split_on_case_change" => true,
+                                "generate_word_parts" => true,
+                                "generate_number_parts" => false,
+                                "catenate_words" => true,
+                                "catenate_numbers" => false,
+                                "catenate_all" => false
+                            ],
                             "english_stemmer" => [
                                 "type" => "stemmer",
                                 "language" => "english"
-                            ],
-                            "english_stopwords" => [
-                                "type" => "stop",
-                                "stopwords" => ["_english_"]
                             ],
                             "german_stemmer" => [
                                 "type" => "stemmer",
                                 "language" => "german"
                             ],
+                            "french_stemmer" => [
+                                "type" => "stemmer",
+                                "language" => "french"
+                            ],
+                            "french_elision" => [
+                                "type" => "elision",
+                                "articles_case" => true,
+                                "articles" => ["l", "m", "t", "qu", "n", "s", "j", "d", "c", "jusqu", "quoiqu", "lorsqu", "puisqu"]
+                            ],
+                            "english_stopwords" => [
+                                "type" => "stop",
+                                "stopwords" => ["_english_"]
+                            ],
+                            "french_stopwords" => [
+                                "type" => "stop",
+                                "stopwords" => ["_french_"]
+                            ],
                             "german_stopwords" => [
                                 "type" => "stop",
                                 "stopwords" => ["_german_"]
+                            ],
+                            "custom_asciifolding" => [
+                                "type" => "asciifolding",
+                                "preserve_original" => true
                             ]
                         ]
                     ]
@@ -410,47 +420,45 @@ class Elasticsearch extends Adapter
             ]
         ];
 
+        if (isset($GLOBALS['TL_HOOKS']['psCreateMapping']) && is_array($GLOBALS['TL_HOOKS']['psCreateMapping'])) {
+            foreach ($GLOBALS['TL_HOOKS']['psCreateMapping'] as $arrCallback) {
+                System::importStatic($arrCallback[0])->{$arrCallback[1]}($arrParams, $this->arrOptions, $this);
+            }
+        }
+
         if (!$this->getClient()) {
-
             (new Proxy($this->strLicense))->indexMapping($arrParams);
-
         } else {
-
             $this->clientMapping($arrParams);
         }
     }
 
-    public function clientMapping($arrParams)
+    public function clientMapping($arrParams): void
     {
-
-        if (!$this->getClient()) {
-            return;
-        }
-
-        $blnExists = $this->getClient()->indices()->exists([
-            "index" => $arrParams['index']
-        ])->asBool();
+        $blnExists = $this->getClient()
+            ->indices()
+            ->exists([
+                "index" => $arrParams['index']
+            ])
+            ->asBool();
 
         if (!$blnExists) {
-
             $this->getClient()->indices()->create($arrParams);
 
             System::getContainer()
                 ->get('monolog.logger.contao')
-                ->log(LogLevel::DEBUG, 'Mapping for Index ' . $arrParams['index'] . ' was created.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_ACCESS)]);
+                ->log(LogLevel::DEBUG, 'Mapping for Index ' . $arrParams['index'] . ' was created.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
         }
     }
 
-    public function indexByDocument($arrDocument)
+    protected function indexByDocument($arrDocument): bool
     {
-
         $objIndicesModel = IndicesModel::findByPk($arrDocument['id']);
-
         if (!$objIndicesModel) {
-            return;
+            return false;
         }
 
-        $strIndex = $this->getIndexName($this->getRootIdFromIndicesId($arrDocument['id']));
+        $strIndex = $this->getIndexName($this->getRootIdentifierFromIndicesId($objIndicesModel->id));
 
         $arrParams = [
             'index' => $strIndex,
@@ -459,96 +467,72 @@ class Elasticsearch extends Adapter
         ];
 
         if (!$this->getClient()) {
-
-            if ((new Proxy($this->strLicense))->indexDocument($arrParams) === false) {
-                return;
+            if (!(new Proxy($this->strLicense))->indexDocument($arrParams)) {
+                return false;
             }
-
         } else {
-
             try {
-
                 $this->clientIndex($arrParams);
-
             } catch (\Exception $e) {
-
-                System::getContainer()
-                    ->get('monolog.logger.contao')
-                    ->log(LogLevel::ERROR, $e->getMessage(), ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_ERROR)]);
-
-                return;
+                Logger::set($e->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
+                return false;
             }
         }
 
-        $objIndicesModel->last_indexed = time();
-        $objIndicesModel->save();
+        $this->acknowledgeIndex($objIndicesModel);
+
+        return true;
     }
 
-    public function clientIndex($arrParams)
+    public function clientIndex($arrParams): bool
     {
-
         if (!$this->getClient()) {
-            return;
+            throw new \RuntimeException('Client konnte nicht geladen werden.');
         }
 
-        try {
-            
-            if ($this->getClient()->exists(['index' => $arrParams['index'], 'id' => $arrParams['id']])->asBool()) {
-                unset($arrParams['body']['id']);
-                $this->getClient()->update([
-                    'index' => $arrParams['index'],
-                    'id' => $arrParams['id'],
-                    'body' => [
-                        'doc'  => $arrParams['body']
-                    ]
-                ]);
-                System::getContainer()
-                    ->get('monolog.logger.contao')
-                    ->log(LogLevel::DEBUG, 'Index (' . $arrParams['index'] . ') document with ID ' . $arrParams['id'] . ' was updated.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_CRON)]);
-            } else {
-                $this->getClient()->index($arrParams);
-                System::getContainer()
-                    ->get('monolog.logger.contao')
-                    ->log(LogLevel::DEBUG, 'Index (' . $arrParams['index'] . ') document with ID ' . $arrParams['id'] . ' was created.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_CRON)]);
-            }
+        if ($this->getClient()->exists(['index' => $arrParams['index'], 'id' => $arrParams['id']])->asBool()) {
+            unset($arrParams['body']['id']);
 
-        } catch (\Exception $objError) {
+            $this->getClient()->update([
+                'index' => $arrParams['index'],
+                'id' => $arrParams['id'],
+                'body' => [
+                    'doc' => $arrParams['body']
+                ]
+            ]);
 
             System::getContainer()
                 ->get('monolog.logger.contao')
-                ->log(LogLevel::DEBUG, $objError->getMessage(), ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_CRON)]);
+                ->log(LogLevel::DEBUG, 'Index (' . $arrParams['index'] . ') document with ID ' . $arrParams['id'] . ' was updated.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
+        } else {
+            $this->getClient()->index($arrParams);
 
-            return;
+            System::getContainer()
+                ->get('monolog.logger.contao')
+                ->log(LogLevel::DEBUG, 'Index (' . $arrParams['index'] . ') document with ID ' . $arrParams['id'] . ' was created.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
         }
+
+        return true;
     }
 
-    /**
-     * @param $strIndicesId
-     * @return void
-     * @throws \Elastic\Elasticsearch\Exception\ClientResponseException
-     * @throws \Elastic\Elasticsearch\Exception\MissingParameterException
-     * @throws \Elastic\Elasticsearch\Exception\ServerResponseException
-     */
-    public function indexDocuments($strIndicesId)
+    public function indexDocuments($strIndicesId): bool
     {
-
-        if (!$strIndicesId) {
-            return;
+        if (!$strIndicesId || !($record = IndicesModel::findByPk($strIndicesId)) || $record->state !== States::ACTIVE) {
+            return false;
         }
 
-        $this->connect();
-        $arrDocuments = $this->getIndex($strIndicesId);
-        $this->createMapping();
-
-        foreach ($arrDocuments as $arrDocument) {
-
-            $this->indexByDocument($arrDocument);
+        $this->connect((string) $record->url);
+        if ((!$this->getClient() && $this->strLicense === '') || !($document = $this->createDocument($strIndicesId))) {
+            return false;
         }
+
+        $this->createMapping($this->getRootIdentifierFromIndicesId($strIndicesId));
+
+        return $this->indexByDocument($document);
     }
 
-    public function createDocument($strIndicesId)
+    public function createDocument($strIndicesId): bool|array
     {
-
         $objIndices = IndicesModel::findByPk($strIndicesId);
 
         if (!$objIndices) {
@@ -591,73 +575,74 @@ class Elasticsearch extends Adapter
         return $arrDocument;
     }
 
-    /**
-     * @param $arrKeywords
-     * @param string $strIndexName
-     * @return array|array[]
-     * @throws \Elastic\Elasticsearch\Exception\ClientResponseException
-     * @throws \Elastic\Elasticsearch\Exception\ServerResponseException
-     */
-    public function autocompltion($arrKeywords, string $strIndexName = ''): array
+    public function autoCompilation($arrKeywords, string $strIndexName = ''): array
     {
-
         $arrResults = [
             'hits' => [],
             'didYouMean' => []
         ];
 
-        $strRootPageId = $this->arrOptions['rootPageId'];
-        $strAnalyzer = $this->arrOptions['analyzer'];
+        $strRootPageId = $this->arrOptions['rootPageId'] ?? 0;
+        $strAnalyzer = $this->getIndexAnalyzer($strRootPageId);
 
         if (!$strIndexName) {
             $strIndexName = $this->getIndexName($strRootPageId);
         }
 
+        $strQuery = $arrKeywords['query'] ?? '';
+
         $params = [
-            "index" => $strIndexName,
-            "body" => [
-                "size" => 0,
-                "aggs" => [
-                    "autocomplete" => [
-                        "terms" => [
-                            "field" => "autocomplete",
-                            "order" => [
-                                "_count" => "desc"
+            'index' => $strIndexName,
+            'body' => [
+                'size' => 0,
+                'aggs' => [
+                    'autocomplete' => [
+                        'terms' => [
+                            'field' => 'autocomplete',
+                            'order' => [
+                                '_count' => 'desc'
                             ],
-                            "include" => $arrKeywords['query'] . ".*"
+                            'include' => $this->getAutocompleteIncludePattern($strQuery)
                         ]
                     ]
                 ],
-                "query" => [
-                    "prefix" => [
-                        "autocomplete" => [
-                            "value" => $arrKeywords['query']
+                'query' => [
+                    'prefix' => [
+                        'autocomplete' => [
+                            'value' => $strQuery
                         ]
                     ]
                 ],
-                "suggest" => [
-                    "didYouMean" => [
-                        "text" => $arrKeywords['query'],
-                        "phrase" => [
-                            "field" => "autocomplete",
-                            "size" => 1,
-                            "gram_size" => 3,
-                            "analyzer" => $strAnalyzer,
-                            "direct_generator" => [
+                'suggest' => [
+                    'didYouMean' => [
+                        'text' => $strQuery,
+                        'phrase' => [
+                            'field' => 'autocomplete',
+                            'size' => 1,
+                            'gram_size' => 3,
+                            'direct_generator' => [
                                 [
-                                    "field" => "autocomplete",
-                                    "suggest_mode" => "always"
+                                    'field' => 'autocomplete',
+                                    'suggest_mode' => 'always'
                                 ]
                             ],
-                            "highlight" => [
-                                "pre_tag" => '<em>',
-                                "post_tag" => '</em>'
+                            'highlight' => [
+                                'pre_tag' => '<em>',
+                                'post_tag' => '</em>'
                             ]
                         ]
                     ]
                 ]
             ]
         ];
+
+        if (!empty($GLOBALS['TL_HOOKS']['psAutoCompilation']) && is_array($GLOBALS['TL_HOOKS']['psAutoCompilation'])) {
+            foreach ($GLOBALS['TL_HOOKS']['psAutoCompilation'] as $callback) {
+                if (is_array($callback) && isset($callback[0], $callback[1])) {
+                    System::importStatic($callback[0])->{$callback[1]}($params, $arrKeywords, $this->arrOptions, $this);
+                }
+            }
+        }
 
         $response = $this->getClient()->search($params);
 
@@ -671,7 +656,7 @@ class Elasticsearch extends Adapter
 
         $arrSuggests = $response['suggest']['didYouMean'] ?? [];
         foreach ($arrSuggests as $arrSuggest) {
-            if (isset($arrSuggest['options']) && is_array($arrSuggest['options'])) {
+            if (!empty($arrSuggest['options']) && is_array($arrSuggest['options'])) {
                 foreach ($arrSuggest['options'] as $arrOption) {
                     $arrResults['didYouMean'][] = $arrOption['text'];
                 }
@@ -681,35 +666,36 @@ class Elasticsearch extends Adapter
         return $arrResults;
     }
 
-    /**
-     * @param $arrKeywords
-     * @param string $strIndexName
-     * @param int $intTryCounts
-     * @return array[]
-     * @throws \Elastic\Elasticsearch\Exception\ClientResponseException
-     * @throws \Elastic\Elasticsearch\Exception\ServerResponseException
-     */
     public function search($arrKeywords, string $strIndexName = '', int $intTryCounts = 0): array
     {
-
         $arrResults = [
             'hits' => [],
             'didYouMean' => []
         ];
 
-        $strRootPageId = $this->arrOptions['rootPageId'];
-        $strAnalyzer = $this->arrOptions['analyzer'];
+        $strRootPageId = $this->arrOptions['rootPageId'] ?? 0;
+        $strAnalyzer = $this->getIndexAnalyzer($strRootPageId);
 
         if (!$strIndexName) {
             $strIndexName = $this->getIndexName($strRootPageId);
         }
 
+        $intSize = $this->getSizeValue();
+        $strQuery = $arrKeywords['query'] ?? '';
+
+        $allSearchFields = ['description', 'text', 'document', 'title', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong'];
+        $boostedFields = ['title^5', 'h1^3', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong'];
+
         $params = [
             'index' => $strIndexName,
             'body' => [
-                "size" => $this->getSizeValue(),
+                'size' => $intSize,
                 'query' => [
                     'bool' => []
+                ],
+                'sort' => [
+                    ['_score' => 'desc'],
+                    ['url' => 'asc']
                 ],
                 'highlight' => [
                     'pre_tags' => '<strong>',
@@ -724,23 +710,33 @@ class Elasticsearch extends Adapter
                     'number_of_fragments' => 3,
                     'fragmenter' => 'span'
                 ],
+                'aggs' => [
+                    'autocomplete' => [
+                        'terms' => [
+                            'field' => 'autocomplete',
+                            'order' => [
+                                '_count' => 'desc'
+                            ],
+                            'include' => $this->getAutocompleteIncludePattern($strQuery)
+                        ]
+                    ]
+                ],
                 'suggest' => [
                     'didYouMean' => [
-                        'text' => $arrKeywords['query'],
+                        'text' => $strQuery,
                         'phrase' => [
-                            'field' => "autocomplete",
-                            "size" => 1,
-                            "gram_size" => 3,
-                            "analyzer" => $strAnalyzer,
-                            "direct_generator" => [
+                            'field' => 'autocomplete',
+                            'size' => 1,
+                            'gram_size' => 3,
+                            'direct_generator' => [
                                 [
-                                    "field" => "autocomplete",
-                                    "suggest_mode" => "always"
+                                    'field' => 'autocomplete',
+                                    'suggest_mode' => 'always'
                                 ]
                             ],
-                            "highlight" => [
-                                "pre_tag" => '<em>',
-                                "post_tag" => '</em>'
+                            'highlight' => [
+                                'pre_tag' => '<em>',
+                                'post_tag' => '</em>'
                             ]
                         ]
                     ]
@@ -748,76 +744,88 @@ class Elasticsearch extends Adapter
             ]
         ];
 
-        if (isset($arrKeywords['query']) && $arrKeywords['query']) {
+        if (!empty($this->arrOptions['search_after'])) {
+            $params['body']['search_after'] = explode(',', $this->arrOptions['search_after']);
+        }
 
+        if ($strQuery !== '') {
             switch ($intTryCounts) {
                 case 0:
                     $params['body']['query']['bool'] = [
                         'must' => [
                             [
                                 'multi_match' => [
-                                    'query' => $arrKeywords['query'],
+                                    'query' => $strQuery,
                                     'analyzer' => $strAnalyzer,
                                     'type' => 'phrase_prefix',
-                                    'fields' => ['description', 'text', 'document']
+                                    'slop' => 1,
+                                    'fields' => $allSearchFields
                                 ]
                             ]
                         ],
                         'should' => [
                             [
                                 'multi_match' => [
-                                    'query' => $arrKeywords['query'],
+                                    'query' => $strQuery,
                                     'analyzer' => $strAnalyzer,
                                     'type' => 'phrase_prefix',
-                                    'fields' => ['title^3', 'h1^5', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong']
+                                    'fields' => $boostedFields
                                 ]
                             ]
                         ]
                     ];
                     break;
+
                 case 1:
                     $params['body']['query']['bool'] = [
                         'must' => [
                             [
                                 'query_string' => [
-                                    'query' => '*' . $arrKeywords['query'] . '*',
-                                    'fields' => ['title', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'description', 'text', 'document']
+                                    'query' => '*' . $strQuery . '*',
+                                    'allow_leading_wildcard' => true,
+                                    'analyze_wildcard' => true,
+                                    'phrase_slop' => 1,
+                                    'fields' => $allSearchFields
                                 ]
                             ]
                         ],
                         'should' => [
                             [
                                 'multi_match' => [
-                                    'query' => $arrKeywords['query'],
+                                    'query' => $strQuery,
                                     'analyzer' => $strAnalyzer,
                                     'type' => 'best_fields',
-                                    'fields' => ['title', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong']
+                                    'slop' => 1,
+                                    'fields' => $boostedFields
                                 ]
                             ]
                         ]
                     ];
                     break;
+
                 case 2:
                     $params['body']['query']['bool'] = [
                         'must' => [
                             [
-                                'multi_match' => [
-                                    'query' => $arrKeywords['query'],
-                                    'analyzer' => $strAnalyzer,
-                                    'type' => 'best_fields',
+                                'query_string' => [
+                                    'query' => '*' . $strQuery . '*',
+                                    'allow_leading_wildcard' => true,
+                                    'analyze_wildcard' => true,
                                     'fuzziness' => 'AUTO',
-                                    'fields' => ['description', 'text', 'document']
+                                    'phrase_slop' => 1,
+                                    'fields' => $allSearchFields
                                 ]
                             ]
                         ],
                         'should' => [
                             [
                                 'multi_match' => [
-                                    'query' => $arrKeywords['query'],
+                                    'query' => $strQuery,
                                     'analyzer' => $strAnalyzer,
                                     'type' => 'best_fields',
                                     'fuzziness' => 'AUTO',
-                                    'fields' => ['title', 'h1', 'strong', 'h2^2', 'h3', 'h4', 'h5', 'h6']
+                                    'slop' => 1,
+                                    'fields' => $boostedFields
                                 ]
                             ]
                         ]
@@ -826,26 +834,21 @@ class Elasticsearch extends Adapter
             }
         }
 
-        $params['body']['query']['bool']['filter'][] = [
-            'term' => [
-                'language' => $this->arrOptions['language'],
-            ]
-        ];
-
-        $params['body']['query']['bool']['filter'][] = [
-            'term' => [
-                'domain' => $this->arrOptions['domain']
-            ]
-        ];
-
-        if (isset($arrKeywords['types']) && is_array($arrKeywords['types']) && !empty($arrKeywords['types'])) {
-            $arrLowerCaseTypes = array_map(function ($strType) {
-                return strtolower($strType);
-            }, $arrKeywords['types']);
+        if (!empty($this->arrOptions['language'])) {
             $params['body']['query']['bool']['filter'][] = [
-                'terms' => [
-                    'types' => $arrLowerCaseTypes,
-                ]
+                'term' => ['language' => $this->arrOptions['language']]
+            ];
+        }
+
+        if (!empty($this->arrOptions['domain'])) {
+            $params['body']['query']['bool']['filter'][] = [
+                'terms' => ['domain' => explode(',', str_replace(' ', '', $this->arrOptions['domain']))]
+            ];
+        }
+
+        if (!empty($arrKeywords['types']) && is_array($arrKeywords['types'])) {
+            $params['body']['query']['bool']['filter'][] = [
+                'terms' => ['types' => array_map('strtolower', $arrKeywords['types'])]
             ];
         }
 
@@ -853,49 +856,56 @@ class Elasticsearch extends Adapter
             return $arrResults;
         }
 
+        if (!empty($GLOBALS['TL_HOOKS']['psSearchQuery']) && is_array($GLOBALS['TL_HOOKS']['psSearchQuery'])) {
+            foreach ($GLOBALS['TL_HOOKS']['psSearchQuery'] as $callback) {
+                if (is_array($callback) && isset($callback[0], $callback[1])) {
+                    System::importStatic($callback[0])->{$callback[1]}($params, $arrKeywords, $intTryCounts, $this->arrOptions, $this);
+                }
+            }
+        }
+
         $response = $this->getClient()->search($params);
 
+        $arrResults['tries'] = $intTryCounts;
         $arrResults['hits'] = $response['hits']['hits'] ?? [];
+        $arrResults['max_score'] = $response['hits']['max_score'] ?? 0;
 
         foreach (($response['suggest']['didYouMean'] ?? []) as $arrSuggest) {
-            if (isset($arrSuggest['options']) && is_array($arrSuggest['options'])) {
+            if (!empty($arrSuggest['options']) && is_array($arrSuggest['options'])) {
                 foreach ($arrSuggest['options'] as $arrOption) {
                     $arrResults['didYouMean'][] = $arrOption['text'];
                 }
             }
         }
 
-        $intMaxTryCounts = 1;
-        if (isset($this->arrOptions['fuzzy']) && $this->arrOptions['fuzzy'] === true) {
-            $intMaxTryCounts = 2;
+        $arrBuckets = $response['aggregations']['autocomplete']['buckets'] ?? [];
+        foreach ($arrBuckets as $arrBucket) {
+            $arrResults['autocomplete'][] = [
+                'term' => $arrBucket['key'],
+                'template' => $arrBucket['key']
+            ];
         }
 
+        $intMaxTryCounts = (isset($this->arrOptions['fuzzy']) && $this->arrOptions['fuzzy'] === true) ? 2 : 1;
         if (empty($arrResults['hits']) && $intMaxTryCounts > $intTryCounts) {
-            $intNextTryCount = $intTryCounts + 1;
-            return $this->search($arrKeywords, $strIndexName, $intNextTryCount);
+            return $this->search($arrKeywords, $strIndexName, $intTryCounts + 1);
         }
 
         return $arrResults;
     }
 
-    /**
-     * @return array|array[]
-     */
     public function getAnalyzer(): array
     {
-
         return $this->arrAnalyzer;
     }
 
     protected function getSizeValue()
     {
-
-        return $this->arrOptions['perPage'] ?: 100;
+        return $this->arrOptions['perPage'] ?: 500;
     }
 
-    public function getLicense()
+    public function getLicense(): string
     {
-
         return $this->strLicense;
     }
 }

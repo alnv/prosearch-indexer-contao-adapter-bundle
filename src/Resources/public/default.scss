@@ -19,7 +19,11 @@
     border: 1px solid #f1f1f1;
     background: #fff;
     padding: 0 15px;
-    outline: none;
+
+    &:focus-visible {
+      outline: 2px solid var(--ps-focus-color, #005fcc);
+      outline-offset: -2px;
+    }
   }
 
   button {
@@ -41,6 +45,11 @@
       border: 0;
     }
 
+    &:focus-visible {
+      outline: 2px solid var(--ps-focus-color, #005fcc);
+      outline-offset: 2px;
+    }
+
     img {
       width: 75%;
       height: 75%;
@@ -48,7 +57,14 @@
     }
   }
 
+  .search-results-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .result-hit {
+    list-style: none;
     margin-bottom: 10px;
     padding-bottom: 10px;
 
@@ -62,6 +78,11 @@
     text-decoration: none;
     font-size: 16px;
     display: block;
+
+    &:focus-visible {
+      outline: 2px solid var(--ps-focus-color, #005fcc);
+      outline-offset: 2px;
+    }
 
     &.with-image {
       display: flex;
@@ -112,4 +133,17 @@
   a {
     color: #333;
   }
+}
+
+/* Visually hidden, still read by screen readers */
+.ps-visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
 }

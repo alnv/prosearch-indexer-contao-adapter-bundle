@@ -2,36 +2,29 @@
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Search;
 
-use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Elasticsearch;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Adapter;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Options;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Logger;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Text;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\IndicesModel;
 use Contao\CoreBundle\Monolog\ContaoContext;
-use Contao\Frontend;
+use Contao\CoreBundle\Search\Document;
 use Contao\File;
+use Contao\FilesModel;
+use Contao\Frontend;
+use Contao\PageModel;
 use Contao\StringUtil;
 use Contao\System;
 use Psr\Log\LogLevel;
 use Smalot\PdfParser\Parser;
-use Contao\CoreBundle\Search\Document;
 use Symfony\Component\DomCrawler\Crawler;
 
-/**
- *
- */
 class PDFIndices extends Searcher
 {
 
-    /**
-     * @param Document $document
-     * @param array $meta
-     * @throws \Exception
-     */
     public function __construct(Document $document, array $meta = [])
     {
-
-        set_time_limit(500);
 
         try {
             $strLanguage = $document->getContentCrawler()->filterXPath('//html[@lang]')->first()->attr('lang');
@@ -48,30 +41,46 @@ class PDFIndices extends Searcher
 
         $strHtml = $document->getBody();
         $this->objCrawler = new Crawler($strHtml);
-        $objLinks = $this->objCrawler->filter("body a");
+        $objLinks = $this->objCrawler->filterXPath("//a");
 
         foreach ($objLinks as $objLink) {
-
             $strHref = $objLink->getAttribute('href');
+            if (!$strHref || !$this->isPdf($strHref)) continue;
 
-            if (!$strHref || strpos($strHref, '.pdf') === false) {
+            $arrUrl = \parse_url($strHref);
+            $strFile = '';
+
+            if (\strpos(($arrUrl['path'] ?? ''), '.pdf') !== false) {
+                $strFile = \ltrim($arrUrl['path'], '/');
+            } elseif (isset($arrUrl['query'])) {
+                \parse_str($arrUrl['query'], $params);
+                if (isset($params['p']) && \strpos($params['p'], '.pdf') !== false) {
+                    $strFile = 'files/' . $params['p'];
+                }
+            }
+
+            if (!$strFile) {
                 continue;
             }
 
-            $arrUrl = parse_url($strHref);
-            $strFile = $arrUrl['path'];
-            $objFile = \FilesModel::findByPath($strFile);
-
+            $objFile = FilesModel::findByPath($strFile);
             if (!$objFile) {
-                continue;
+                $objFile = FilesModel::findByPath(rawurldecode($strFile));
             }
+
+            if (!$objFile) continue;
 
             $_File = new File($objFile->path);
             if (($_File->filesize / 1000001) > 5) {
+
+                System::getContainer()
+                    ->get('monolog.logger.contao')
+                    ->log(LogLevel::ERROR, 'PDF Parser (' . $objFile->path . '): MAX 5mb allowed!', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
+
                 continue;
             }
 
-            $arrMeta = Frontend::getMetaData(\StringUtil::deserialize($objFile->meta), $strLanguage);
+            $arrMeta = Frontend::getMetaData(StringUtil::deserialize($objFile->meta), $strLanguage);
 
             $strNodeContent = Text::tokenize($objLink->textContent);
             $strTitleAttr = $objLink->getAttribute('title');
@@ -83,14 +92,15 @@ class PDFIndices extends Searcher
             try {
 
                 $objParser = new Parser();
-                $objPdf = $objParser->parseFile(TL_ROOT . '/' . $objFile->path);
+                $strRootDir = System::getContainer()->getParameter('kernel.project_dir');
+                $objPdf = $objParser->parseFile($strRootDir . '/' . $objFile->path);
 
                 $arrText = [$strNodeContent, $strTitleAttr, $strMetaDescription, $strMetaTitle, $strMetaAlt, $strFilename];
                 $arrText = array_filter($arrText);
 
                 $arrDocument = [
                     'text' => $arrText,
-                    'document' => [Text::tokenize($objPdf->getText())],
+                    'document' => [Text::tokenize(Text::toValidUtf8($objPdf->getText()))],
                     'strong' => [],
                     'h1' => [],
                     'h2' => [],
@@ -105,42 +115,63 @@ class PDFIndices extends Searcher
                 }
 
                 $strUrl = $strDomain . '/' . $objFile->path;
-                $objIndicesModel = IndicesModel::findByUrl($strUrl);
 
+                $objIndicesModel = IndicesModel::findByUrl($strUrl);
                 if (!$objIndicesModel) {
                     $objIndicesModel = new IndicesModel();
                 }
 
-                $objPage = \PageModel::findByPk($meta['pageId']);
+                $arrSettings = StringUtil::deserialize($objIndicesModel->settings, true);
+
+                if (in_array('preventIndex', $arrSettings)) {
+                    return;
+                }
+
+                $objPage = PageModel::findByPk($meta['pageId']);
                 $objPage->loadDetails();
 
-                $objIndicesModel->tstamp = time();
+                if (!in_array('preventIndexMetadata', $arrSettings)) {
+                    $objIndicesModel->images = ['assets/contao/images/pdf.svg'];
+                    $objIndicesModel->title = (($strMetaTitle ?: ($strTitleAttr ?: $strNodeContent)) ?: $strFilename);
+                    $objIndicesModel->description = ($strMetaDescription ?: $strMetaAlt);
+                }
+
+                $objIndicesModel->markContentChanged();
                 $objIndicesModel->url = $strUrl;
                 $objIndicesModel->origin_url = $_strUrl;
                 $objIndicesModel->state = States::ACTIVE;
                 $objIndicesModel->language = $strLanguage;
                 $objIndicesModel->types = ['pdf'];
                 $objIndicesModel->pageId = $objPage->id;
-                $objIndicesModel->images = ['assets/contao/images/pdf.svg'];
                 $objIndicesModel->document = serialize($arrDocument);
                 $objIndicesModel->domain = $document->getUri()->getHost();
-                $objIndicesModel->title = (($strMetaTitle ?: ($strTitleAttr?:$strNodeContent)) ?: $strFilename);
-                $objIndicesModel->description = ($strMetaDescription ?: $strMetaAlt);
                 $objIndicesModel->doc_type = 'file';
                 $objIndicesModel->save();
+
+                if ($objIndicesModel->last_indexed && strtotime('+3 hours', $objIndicesModel->last_indexed) > time()) {
+                    continue;
+                }
 
                 $objOptions = new Options();
                 $objOptions->setLanguage($strLanguage);
                 $objOptions->setRootPageId($objPage->rootId);
 
-                (new Elasticsearch($objOptions->getOptions()))->indexDocuments($objIndicesModel->id);
+                (new Adapter())->getInstance($objOptions->getOptions())->indexDocuments($objIndicesModel->id);
 
             } catch (\Exception $exception) {
-
-                System::getContainer()
-                    ->get('monolog.logger.contao')
-                    ->log(LogLevel::ERROR, 'PDF Parser ('.$objFile->path.'): ' . $exception->getMessage(), ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__, TL_ERROR)]);
+                Logger::set($exception->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
             }
         }
+    }
+
+    protected function isPdf($url): bool
+    {
+
+        $arrUrl = \parse_url($url);
+        \parse_str($arrUrl['query'] ?? '', $arrParams);
+
+        return (isset($arrParams['f']) && \str_ends_with(strtolower($arrParams['f']), '.pdf')) ||
+            (isset($arrParams['p']) && \str_ends_with(\strtolower($arrParams['p']), '.pdf')) ||
+            (\str_ends_with(\strtolower($arrUrl['path'] ?? ''), '.pdf'));
     }
 }

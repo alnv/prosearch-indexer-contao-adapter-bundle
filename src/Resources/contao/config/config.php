@@ -1,5 +1,9 @@
 <?php
 
+use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Adapter;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Elasticsearch;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Options;
+use Alnv\ProSearchIndexerContaoAdapterBundle\AI\AiChatComponentParser;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Modules\ElasticsearchTypeAheadModule;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Modules\ElasticsearchModule;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Purge\PurgeElasticsearch;
@@ -12,6 +16,8 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\MicroData\FAQPage;
 use Alnv\ProSearchIndexerContaoAdapterBundle\MicroData\Product;
 use Alnv\ProSearchIndexerContaoAdapterBundle\MicroData\Person;
 use Alnv\ProSearchIndexerContaoAdapterBundle\MicroData\Event;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Backend;
+use Contao\ArrayUtil;
 
 /**
  * Microdata
@@ -34,7 +40,7 @@ $GLOBALS['TL_MODELS']['tl_indices'] = IndicesModel::class;
 /**
  * Backend modules
  */
-array_insert($GLOBALS['BE_MOD'], 3, [
+ArrayUtil::arrayInsert($GLOBALS['BE_MOD'], 3, [
     'prosearch-modules' => [
         'searchcredentials' => [
             'name' => 'searchcredentials',
@@ -59,6 +65,14 @@ array_insert($GLOBALS['BE_MOD'], 3, [
             'tables' => [
                 'tl_search_stats'
             ]
+        ],
+        'indices' => [
+            'name' => 'indices',
+            'reindexIndex' => [Backend::class, 'reIndexSite'],
+            'tables' => [
+                'tl_indices',
+                'tl_search_vector_files'
+            ]
         ]
     ]
 ]);
@@ -71,9 +85,25 @@ $GLOBALS['TL_PURGE']['custom']['deleteElasticsearchIndex'] = [
 ];
 
 /**
+ * Open AI Parser
+ */
+$GLOBALS['OPEN_AI_MESSAGE_PARSER']['elasticsearch'] = [
+    'label' => 'Elasticsearch',
+    'class' => AiChatComponentParser::class
+];
+
+/**
+ * Adapter
+ */
+$GLOBALS['PS_ADAPTER'] = [[
+    'type' => 'elasticsearch',
+    'class' => Elasticsearch::class
+]];
+
+/**
  * Frontend modules
  */
-array_insert($GLOBALS['FE_MOD'], 3, [
+ArrayUtil::arrayInsert($GLOBALS['FE_MOD'], 3, [
     'prosearch-modules' => [
         'elasticsearch_type_ahead' => ElasticsearchTypeAheadModule::class,
         'elasticsearch' => ElasticsearchModule::class

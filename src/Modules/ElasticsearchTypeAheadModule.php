@@ -2,27 +2,34 @@
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Modules;
 
+use Contao\BackendTemplate;
 use Contao\Combiner;
+use Contao\FrontendTemplate;
 use Contao\Input;
 use Contao\Module;
+use Contao\PageModel;
 use Contao\StringUtil;
+use Contao\System;
 
 class ElasticsearchTypeAheadModule extends Module
 {
 
     protected $strTemplate = 'mod_elasticsearch_type_ahead';
 
-    public function generate()
+    private static array $arrOutputCounter = [];
+
+    private string $strOutputSuffix = '';
+
+    public function generate(): string
     {
+        if (System::getContainer()->get('request_stack')->getCurrentRequest()->get('_scope') == 'backend') {
 
-        if (\System::getContainer()->get('request_stack')->getCurrentRequest()->get('_scope') == 'backend') {
-
-            $objTemplate = new \BackendTemplate('be_wildcard');
+            $objTemplate = new BackendTemplate('be_wildcard');
             $objTemplate->id = $this->id;
             $objTemplate->link = $this->name;
             $objTemplate->title = $this->headline;
-            $objTemplate->href = 'contao/main.php?do=themes&amp;table=tl_module&amp;act=edit&amp;id=' . $this->id;
-            $objTemplate->wildcard = '### ' . strtoupper($GLOBALS['TL_LANG']['FMD']['elasticsearch_type_ahead'][0]) . ' ###';
+            $objTemplate->href = 'contao?do=themes&amp;table=tl_module&amp;act=edit&amp;id=' . $this->id;
+            $objTemplate->wildcard = '### ' . strtoupper($GLOBALS['TL_LANG']['FMD']['elasticsearch_type_ahead'][0] ?? '') . ' ###';
 
             return $objTemplate->parse();
         }
@@ -32,12 +39,13 @@ class ElasticsearchTypeAheadModule extends Module
 
     protected function compile()
     {
-
         global $objPage;
 
         $strKeywords = trim(Input::get('keywords'));
 
-        $this->Template->uniqueId = $this->id;
+        $this->strOutputSuffix = $this->getOutputSuffix();
+
+        $this->Template->uniqueId = $this->id . $this->strOutputSuffix;
         $this->Template->rootPageId = $objPage->rootId;
         $this->Template->redirect = $this->getRedirectUrl();
         $this->Template->isResultPage = $this->isResultsPage();
@@ -48,13 +56,13 @@ class ElasticsearchTypeAheadModule extends Module
         $this->Template->keyword = StringUtil::specialchars($strKeywords);
         $this->Template->action = $this->getActionUrl();
 
-        $this->Template->categories = \StringUtil::deserialize($this->psSearchCategories, true);
+        $this->Template->categories = StringUtil::deserialize($this->psSearchCategories, true);
         $this->Template->elementId = $this->getElementId();
 
         $this->getJsScript();
     }
 
-    protected function isResultsPage()
+    protected function isResultsPage(): bool
     {
 
         global $objPage;
@@ -62,56 +70,62 @@ class ElasticsearchTypeAheadModule extends Module
         return $objPage->id === $this->jumpTo;
     }
 
-    protected function getRedirectUrl()
+    protected function getRedirectUrl(): string
     {
 
         $strRedirect = '';
 
-        if ($objPage = \PageModel::findByPk($this->jumpTo)) {
+        if ($objPage = PageModel::findByPk($this->jumpTo)) {
             $strRedirect = $objPage->getFrontendUrl();
         }
 
         return $strRedirect;
     }
 
-    protected function getActionUrl()
+    protected function getActionUrl(): string
     {
 
-        if ($objJump = \PageModel::findByPk($this->jumpTo)) {
+        if ($objJump = PageModel::findByPk($this->jumpTo)) {
             return $objJump->getFrontendUrl();
         }
 
         global $objPage;
-        return $objPage->getFrontendUrl();
+
+        $pageRegistry = System::getContainer()->get('contao.routing.page_registry');
+
+        if ($pageRegistry->isRoutable($objPage)) {
+            return $objPage->getFrontendUrl();
+        }
+
+        return '/';
     }
 
-    protected function getJsScript()
+    protected function getJsScript(): void
     {
 
         $this->loadAssets();
 
-        $objTemplate = new \FrontendTemplate('js_elasticsearch_type_ahead');
+        $objTemplate = new FrontendTemplate('j_elasticsearch_type_ahead');
         $objTemplate->setData($this->Template->getData());
 
         $this->Template->script = $objTemplate->parse();
     }
 
-    private function getElementId()
+    private function getElementId(): string
     {
-
-        return 'id_search_' . uniqid() . $this->id;
+        return 'id_search_' . $this->id . $this->strOutputSuffix;
     }
 
-    protected function loadAssets()
+    protected function loadAssets(): void
     {
 
         $objCombiner = new Combiner();
-        $objCombiner->add('/bundles/alnvprosearchindexercontaoadapter/vue.min.js');
-        $objCombiner->add('/bundles/alnvprosearchindexercontaoadapter/vue-resource.min.js');
+        $objCombiner->add('bundles/alnvprosearchindexercontaoadapter/vue.min.js');
+        $objCombiner->add('bundles/alnvprosearchindexercontaoadapter/vue-resource.min.js');
         $GLOBALS['TL_HEAD']['vue'] = '<script src="' . $objCombiner->getCombinedFile() . '"></script>';
 
         $objCombiner = new Combiner();
-        $objCombiner->add('/bundles/alnvprosearchindexercontaoadapter/autoComplete.min.js');
+        $objCombiner->add('bundles/alnvprosearchindexercontaoadapter/autoComplete.min.js');
         $GLOBALS['TL_HEAD']['autoComplete'] = '<script src="' . $objCombiner->getCombinedFile() . '"></script>';
 
         if ($this->psPreventCssLoading) {
@@ -119,12 +133,24 @@ class ElasticsearchTypeAheadModule extends Module
         }
 
         $objCombiner = new Combiner();
-        $objCombiner->add('/bundles/alnvprosearchindexercontaoadapter/autoComplete.scss');
-        $objCombiner->add('/bundles/alnvprosearchindexercontaoadapter/default.scss');
+        $objCombiner->add('bundles/alnvprosearchindexercontaoadapter/autoComplete.scss');
+        $objCombiner->add('bundles/alnvprosearchindexercontaoadapter/default.scss');
         $GLOBALS['TL_HEAD']['elasticsearch-default'] = '<link href="' . $objCombiner->getCombinedFile() . '" rel="stylesheet">';
 
         $objCombiner = new Combiner();
-        $objCombiner->add('/bundles/alnvprosearchindexercontaoadapter/elasticsearch_type_ahead.scss');
+        $objCombiner->add('bundles/alnvprosearchindexercontaoadapter/elasticsearch_type_ahead.scss');
         $GLOBALS['TL_HEAD']['elasticsearch_type_ahead'] = '<link href="' . $objCombiner->getCombinedFile() . '" rel="stylesheet">';
+    }
+
+    /**
+     * Suffix that keeps IDs unique when the same module is rendered more than once
+     * on a page (e.g. desktop and mobile). The first output keeps the plain IDs.
+     */
+    protected function getOutputSuffix(): string
+    {
+        $intId = (int) $this->id;
+        self::$arrOutputCounter[$intId] = (self::$arrOutputCounter[$intId] ?? 0) + 1;
+
+        return self::$arrOutputCounter[$intId] > 1 ? '_' . self::$arrOutputCounter[$intId] : '';
     }
 }

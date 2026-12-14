@@ -4,45 +4,46 @@ namespace Alnv\ProSearchIndexerContaoAdapterBundle\Helpers;
 
 use Contao\StringUtil;
 
-class Keyword {
+class Keyword
+{
 
-    protected $objSynonyms;
+    protected Synonyms $objSynonyms;
 
     protected array $arrKeywordData = [];
 
-    public function __construct() {
-
+    public function __construct()
+    {
         $this->objSynonyms = new Synonyms();
     }
 
-    public function setKeywords($strKeywords, $arrOptions=[]) {
+    public function setKeywords($strKeywords, $arrOptions = []): array
+    {
 
+        $strKeywords = \str_replace('/', '\/', $strKeywords);
         $strToken = Text::tokenize($strKeywords);
-        $strToken = strtolower($strToken);
-
+        $strToken = \strtolower($strToken);
         $arrTypes = $arrOptions['categories'] ?? [];
-        // $arrTypes = $this->convertSynonyms($arrTypes);
-
         $strSynonym = $this->objSynonyms->predict($strToken);
         $strQuery = $strSynonym;
 
-        $arrTypes = array_unique($arrTypes);
-        $arrTypes = array_filter($arrTypes);
-        $arrTypes = array_filter($arrTypes, function ($strType) {
-            return strtolower($strType);
+        $arrTypes = \array_unique($arrTypes);
+        $arrTypes = \array_filter($arrTypes);
+        $arrTypes = \array_filter($arrTypes, function ($strType) {
+            return \strtolower($strType);
         });
 
         return [
             'keyword' => $strKeywords,
             'token' => $strToken,
             'query' => $strQuery,
-            'words' => array_filter(StringUtil::trimsplit(' |,', $strQuery)),
+            'words' => \array_filter(StringUtil::trimsplit(' |,', $strQuery)),
             'types' => $arrTypes,
             'synonym' => $strSynonym
         ];
     }
 
-    public function convertSynonyms($arrWords) {
+    public function convertSynonyms($arrWords): array
+    {
 
         $arrReturn = [];
 
@@ -59,8 +60,8 @@ class Keyword {
         return $arrReturn;
     }
 
-    public function getKeywords() {
-
+    public function getKeywords(): array
+    {
         return $this->arrKeywordData;
     }
 }

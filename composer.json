@@ -2,8 +2,8 @@
   "name": "alnv/prosearch-indexer-contao-adapter-bundle",
   "type": "contao-bundle",
   "license": "proprietary",
-  "description": "Contao Search Pro // Elasticsearch",
-  "keywords": ["contao", "elasticsearch", "suche", "volltext", "typeahead", "autocomplete"],
+  "description": "Contao Search Pro || Elasticsearch",
+  "keywords": ["contao", "elasticsearch", "suche", "volltext", "typeahead", "autocomplete", "fulltext search", "ai", "ki"],
   "authors": [
     {
       "name": "SINEOS GmbH",
@@ -19,34 +19,26 @@
   "autoload": {
     "psr-4": {
       "Alnv\\ProSearchIndexerContaoAdapterBundle\\": "src/"
-    },
-    "classmap": [
-      "src/Resources/contao/"
-    ],
-    "exclude-from-classmap": [
-      "src/Resources/contao/config/",
-      "src/Resources/contao/dca/"
-    ]
+    }
   },
   "require": {
-    "php": "^7.4 || ^8.0",
-    "contao/core-bundle": "~4.9",
-    "fusonic/opengraph": "^2.3",
-    "smalot/pdfparser": "^2.9",
-    "guzzlehttp/guzzle": "^7.7",
-    "elasticsearch/elasticsearch": "^8.6",
-    "sensio/framework-extra-bundle": "^5.2",
-    "menatwork/contao-multicolumnwizard-bundle": "^3.5"
+    "php": "^8.3",
+    "ext-curl": "*",
+    "contao/core-bundle": "~4.13 || ~5.0",
+    "symfony/lock": "^5.4 || ^6.4 || ^7.0 || ^8.0",
+    "fusonic/opengraph": "^3.0",
+    "smalot/pdfparser": "^2.12",
+    "guzzlehttp/guzzle": "^7.10",
+    "elasticsearch/elasticsearch": "^8.19",
+    "opensearch-project/opensearch-php": "^2.0",
+    "menatwork/contao-multicolumnwizard-bundle": "^3.6",
+    "alnv/contao-open-ai-assistant-bundle": "^1.0",
+    "phpoffice/phpspreadsheet": "^5.4"
   },
   "config": {
     "preferred-install": "dist"
   },
   "extra": {
-    "contao": {
-      "sources": {
-        "": "system/modules/prosearch-indexer-contao-adapter-bundle"
-      }
-    },
     "contao-manager-plugin": "Alnv\\ProSearchIndexerContaoAdapterBundle\\ContaoManager\\Plugin"
   }
 }

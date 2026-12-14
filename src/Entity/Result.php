@@ -5,27 +5,17 @@ namespace Alnv\ProSearchIndexerContaoAdapterBundle\Entity;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\IndicesModel;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Models\MicrodataModel;
+use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\FilesModel;
 use Contao\StringUtil;
+use Contao\System;
 use Contao\Validator;
 
-/**
- *
- */
 class Result
 {
-    /**
-     * @var array
-     */
     protected array $arrHit;
 
-    /**
-     * @param string $strId
-     * @param array $arrHighlights
-     * @param array $arrSource
-     * @return void
-     */
-    public function addHit(string $strId, array $arrHighlights, array $arrSource = [])
+    public function addHit(string $strId, array $arrHighlights, array $arrSource = []): void
     {
 
         $this->arrHit = [
@@ -50,6 +40,23 @@ class Result
 
         if ($objDocument->state == States::DELETE) {
             return;
+        }
+
+        $arrSettings = StringUtil::deserialize($objDocument->settings, true);
+        if (in_array('doNotShow', $arrSettings)) {
+            return;
+        }
+
+        if ($objDocument->protected) {
+
+            $arrGroups = StringUtil::deserialize($objDocument->groups, true);
+            if (empty($arrGroups)) {
+                return;
+            }
+
+            if (!System::getContainer()->get('security.helper')->isGranted(ContaoCorePermissions::MEMBER_IN_GROUPS, $arrGroups)) {
+                return;
+            }
         }
 
         foreach (StringUtil::deserialize($objDocument->images, true) as $strFileId) {
@@ -89,10 +96,10 @@ class Result
         }
 
         $strSummary = (!empty($arrHighlights) ? implode(' ', $arrHighlights) : $objDocument->description);
-        $strSummary = StringUtil::substr($strSummary, 250, '…');
+        $strSummary = StringUtil::substrHtml($strSummary, 250, '…');
 
         $blnOpenDocumentsInBrowser = $this->arrHit['source']['elasticOptions']['openDocumentsInBrowser'] ?? false;
-        $blnUseUseRichSnippets = $this->arrHit['source']['elasticOptions']['useUseRichSnippets'] ?? false;
+        $blnUseRichSnippets = $this->arrHit['source']['elasticOptions']['useRichSnippets'] ?? false;
 
         $arrReturn = [
             'images' => $arrImages,
@@ -109,14 +116,14 @@ class Result
             'mainImage' => $arrImages[0] ?? [],
             'types' => $this->arrHit['source']['types'] ?? [],
             'score' => $this->arrHit['source']['score'] ?? 0,
+            'sort' => $this->arrHit['source']['sort'] ?? 0,
             'microdata' => [],
             'rich_snippet' => ''
         ];
 
-        if (($objMicroData = MicrodataModel::findAll(['column' => ['pid=?'], 'value' => [$this->arrHit['id']]])) && $blnUseUseRichSnippets) {
+        if (($objMicroData = MicrodataModel::findAll(['column' => ['pid=?'], 'value' => [$this->arrHit['id']]])) && $blnUseRichSnippets) {
 
             $arrMicrodata = [];
-
             while ($objMicroData->next()) {
 
                 if (!$objMicroData->type || !is_array($GLOBALS['PS_MICRODATA_CLASSES']) || !isset($GLOBALS['PS_MICRODATA_CLASSES'][$objMicroData->type])) {
@@ -137,6 +144,13 @@ class Result
             $arrReturn['microdata'] = $arrMicrodata;
             $arrReturn['rich_snippet'] = $this->getRichSnippets($arrMicrodata, $arrReturn);
         }
+
+        if (isset($GLOBALS['TL_HOOKS']['psParseSearchHit']) && is_array($GLOBALS['TL_HOOKS']['psParseSearchHit'])) {
+            foreach ($GLOBALS['TL_HOOKS']['psParseSearchHit'] as $arrCallback) {
+                $arrReturn = System::importStatic($arrCallback[0])->{$arrCallback[1]}($arrReturn, $this->arrHit, $this);
+            }
+        }
+
 
         return $arrReturn;
     }

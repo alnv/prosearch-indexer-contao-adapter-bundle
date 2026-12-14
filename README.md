@@ -1,193 +1,169 @@
 # Contao Search Pro
 
-### Professionelle Suche mit Elasticsearch für Contao 4.9, 4.13 und Contao 5
+ProSearch ist eine Website-Suche für Contao. Sie indexiert veröffentlichte Seiten und verlinkte PDFs, schlägt beim Tippen Begriffe vor und kann Treffer nach frei vergebenen Kategorien filtern oder gruppieren. Das Suchfeld lässt sich etwa im Seitenkopf einbinden, die Trefferliste auf einer eigenen Seite.
 
-Mit stetig wachsenden Online-Inhalten wird es immer anspruchsvoller, relevanten und bedeutsamen Content schnell zu finden. Genau hier setzt Contao Search Pro an. Basierend auf der hochmodernen Elasticsearch-Technologie und ausgestattet mit einer Fülle an nützlichen Features.
+Diese README beschreibt die Version für Contao 4.13 und 5. Der frühere Stand für Contao 4.9 bleibt im Commit `e2f3029` erhalten. Was sich mit der hybriden Suche und KI-Antworten ändert, steht im [Ausblick auf ProSearch 4](#ausblick-auf-prosearch-4).
 
-- Definieren von eigenen Tags
-- Filtern bereits in den Suchergebnissen
-- Speichern von eingegebenen Suchbegriffen
-- Statistiken
-- Suchvorschläge
-- Meinten Sie…?
-- Bildvorschau
-- Durchsuchen von PDF Dokumenten
-- Synonyme
+[Produktseite bei SINEOS](https://www.sineos.de/contao/contao-search-pro) · [Video zur Suche](https://www.youtube.com/watch?v=MFjcACLUUbQ)
 
-[![IMAGE ALT TEXT HERE](https://img.youtube.com/vi/MFjcACLUUbQ/0.jpg)](https://www.youtube.com/watch?v=MFjcACLUUbQ)
+## Was kann die Suche?
 
-Mehr Details: https://www.sineos.de/contao/contao-search-pro
+| Funktion | Was sie leistet |
+| --- | --- |
+| Volltextsuche | Durchsucht Seiteninhalte und Text aus verlinkten PDFs. Sprachabhängige Analyzer bestimmen, wie der Suchserver Wörter zerlegt und vergleicht. |
+| Vorschläge und Tippfehler | Type Ahead zeigt beim Tippen Begriffe oder passende Treffer an. Je nach Anfrage liefert die Suche „Meinten Sie …?“-Vorschläge. Die Fuzzy-Suche lässt sich pro Modul einstellen. |
+| Kategorien und Synonyme | Inhalte lassen sich zum Beispiel als `news`, `stellenangebote` oder `veranstaltungen` kennzeichnen. Synonyme helfen, wenn Besucher:innen anders suchen, als die Redaktion schreibt. |
+| Trefferanzeige | Titel, Beschreibung, hervorgehobene Textauszüge und Bildvorschau aus `og:image`. Strukturierte Daten können als Rich Snippets erscheinen, wenn das Modul diese Option nutzt. |
+| Index und Statistik | Im Backend lassen sich indexierte Einträge prüfen und einzeln neu übertragen. Die Statistik erfasst unter anderem Suchbegriffe, Trefferzahlen und Klicks. |
+
+Die PDF-Suche verarbeitet Text aus Dateien der Contao-Dateiverwaltung mit einer Größenbegrenzung von ungefähr 5 MB pro Datei. Scans ohne Textebene werden nicht per OCR erkannt.
 
 ## Installation
 
-Über Contao-Manager: https://extensions.contao.org/?q=pro&pages=1&p=alnv%2Fprosearch-indexer-contao-adapter-bundle
+Das Bundle verlangt PHP `^8.3` und `contao/core-bundle` `~4.13 || ~5.0`. Maßgeblich sind die Abhängigkeiten der installierten Paketversion.
 
-oder mit composer.json
+Im **Contao Manager** nach `alnv/prosearch-indexer-contao-adapter-bundle` suchen und das Paket installieren ([Eintrag im Contao Extension Directory](https://extensions.contao.org/?q=pro&pages=1&p=alnv%2Fprosearch-indexer-contao-adapter-bundle)). Alternativ im Projektverzeichnis:
 
-``
+```bash
 composer require alnv/prosearch-indexer-contao-adapter-bundle
-``
+```
 
-## Setup
+Anschließend die Datenbank im Contao Manager aktualisieren. Unter Contao 5 geht das auch per CLI: zuerst mit `php vendor/bin/contao-console contao:migrate --dry-run` die Änderungen ansehen, dann mit `php vendor/bin/contao-console contao:migrate` anwenden.
 
-Nach der Installation erscheint im Backend ein neuer Navigationspunkt namens "Elasticsearch". Als erstes musst du die Zugangsdaten eingeben. Klicke dazu auf "Zugangsdaten" und wähle unter "Paket" die Option "API-Key" aus. Trage anschließend deinen API-Token und den Lizenzschlüssel für deine Domain ein.
+## Konfiguration
 
-### Kostenlos testen
+### Zugangsdaten und erster Index
 
-**Du kannst die Erweiterung jederzeit kostenlos testen, indem du dir einen Demo-Zugang erstellst: https://app.sineos.de/. Der Zugang ist 30 Tage gültig.**
+1. Im Backend **Elasticsearch → Zugangsdaten** öffnen. Unter **Paket** die Option **API-Key** auswählen und API-Token sowie Lizenzschlüssel für die jeweilige Domain hinterlegen. Zugangsdaten für die gehostete Suche gibt es bei [SINEOS](https://app.sineos.de/).
+2. In der **Seitenstruktur** den Startpunkt der Website prüfen. Dort findest du unter **Elasticsearch-Einstellungen** die Analyzer-Auswahl. `contao` ist die Vorgabe. Für sprachspezifische Suche gibt es unter anderem `german`, `english` und `french`. Bei Änderungen am Mapping genügt es nicht, nur die Suchabfrage anzupassen: Das betroffene Mapping und der Index müssen zur neuen Konfiguration passen.
+3. Unter **Themes → Frontend-Module** ein Suchmodul anlegen und im Layout oder auf einer Seite einbinden. Wenn das Suchfeld auf eine eigene Ergebnisseite weiterleiten soll, diese im Modul als Weiterleitungsseite auswählen und dort die Suche einbinden.
+4. In der **Systemwartung** den Suchindex aktualisieren. Danach im Backend unter **Elasticsearch → Indexes** kontrollieren, ob die erwarteten Seiten und PDFs erfasst wurden, und eine Suche im Frontend testen.
 
-### Seitenstruktur
+Der Standardbetrieb mit Lizenz nutzt den SINEOS-Proxy. Der Code enthält auch Direktadapter für Elasticsearch, Elasticsearch Cloud und OpenSearch. Diese Verbindungsarten sind in der Standardmaske dieses Branches nicht als Pakete auswählbar.
 
-In der Seitenstruktur im Seitentyp "Startpunkt einer Webseite" gibt es weitere Elasticsearch-Einstellungen. Hier kannst du für deine Webseite den passenden Analyzer auswählen.
+### Module und redaktionelle Einstellungen
 
-### Was sind Analyzer?
+| Modul oder Einstellung | Verwendung |
+| --- | --- |
+| **Elasticsearch** (`elasticsearch`) | Suchformular mit Trefferliste und Kategorienfiltern. |
+| **Elasticsearch Type Ahead** (`elasticsearch_type_ahead`) | Suchfeld mit Vorschlägen. **Einfach** zeigt Suchbegriffe, **Erweitert** zeigt Treffer. |
+| Sucheinstellungen im Modul | Hier stellst du unter anderem Suchsprache, Domains, Kategorien, Mindestlänge, Treffer pro Seite und Fuzzy-Suche ein. |
+| Kategorien in der Seitenstruktur | In einer regulären Seite unter **Elasticsearch-Einstellungen → Kategorie** eine oder mehrere Kategorien kommasepariert angeben. Verwende Kleinbuchstaben und keine Leer- oder Sonderzeichen in den einzelnen Schlüsseln. |
+| **Elasticsearch → Kategorien** | Den Schlüsseln lesbare Namen und Übersetzungen für Filter und Gruppen geben. |
+| **Elasticsearch → Synonyme** | Varianten für einen Suchbegriff pflegen, etwa `stellenangebote` und `jobs`. |
 
-In Elasticsearch ist ein Analyzer ein Feature, das für die Textanalyse verantwortlich ist. Das wird verwendet, um Textdaten in einem Dokument in sinnvolle Tokens (Wörter oder Begriffe) zu zerlegen und diese Tokens für die Indexierung und die spätere Suchabfrage zu optimieren. Elasticsearch unterstützt eine Vielzahl von Analyzern, die an die spezifischen Anforderungen Ihrer Anwendung angepasst werden können.
+Änderungen an Inhalten, Kategorien im HTML oder Vorschaubildern übernimmt die Suche beim nächsten Indexieren der betroffenen Seite. Der optionale OpenAI-Assistent im aktuellen Modul kann bei fehlenden oder schwachen Treffern einspringen; er braucht einen dafür eingerichteten Assistenten. Das ist nicht die integrierte hybride Suche aus ProSearch 4.
 
-### Kategorien
+### CLI: Crawl, Synchronisation und Auto-Delete
 
-In der Seitenstruktur im Seitentyp "Reguläre Seite" lassen sich die Kategorien eintragen. Diese können später für die Filterung der Suchergebnisse verwendet werden.
+Der Crawl erfasst neue bzw. geänderte Seiten und PDFs. Unter Contao 5 kannst du ihn aus dem Projektverzeichnis starten:
 
-Es ist auch möglich, die Kategorien direkt im Template z.B. im News oder Event Modul zu vergeben.
+```bash
+php vendor/bin/contao-console contao:crawl --subscribers=search-index
+```
 
-``` php
+Die CLI braucht erreichbare Website-Domains. Sind in den Startpunkten keine Domains gesetzt, kann `framework.router.default_uri` als Fallback dienen. Prüfe vor einem Lauf, dass die CLI die richtige Umgebung erreicht und dem TLS-Zertifikat vertraut. Ein Crawl schreibt in den konfigurierten Suchindex.
+
+Diese beiden Contao-5-Jobs laufen ausschließlich per CLI, initialisieren Contao vor dem Zugriff auf die Daten und sind standardmäßig aus:
+
+| Umgebungsvariable | Aufgabe |
+| --- | --- |
+| `PROSEARCH_SYNC_ENABLED=1` | `SynchronizeIndices` überträgt neue oder lokal aktualisierte Dokumente aus `tl_indices`. Fehlgeschlagene Übertragungen bleiben zur Wiederholung vorgemerkt. Der Job crawlt die Website nicht. |
+| `PROSEARCH_AUTO_DELETE_ENABLED=1` | `DeleteIndices` arbeitet zum Löschen markierte Dokumente ab. Im Mehrindexbetrieb bleibt ein Eintrag vorgemerkt, wenn sein Zielindex nicht ermittelt werden kann. |
+
+Vor dem Aktivieren in `.env.local` das Suchziel und vorhandene Löschmarkierungen prüfen. Der Standardaufruf `php vendor/bin/contao-console contao:cron` gehört minütlich in den System-Cron; ein bereits vorhandener Aufruf reicht aus. `php vendor/bin/contao-console contao:cron:list` zeigt die Registrierung, nicht den Aktivierungsstatus. Im Lizenzmodus verwendet die CLI die Domain aus der gespeicherten Dokument-URL. Sind mehrere Domain-Schlüssel konfiguriert, braucht das Dokument einen dazu passenden Schlüssel.
+
+## Frontend-Entwicklung
+
+### Templates, CSS und Metadaten
+
+| Datei | Aufgabe |
+| --- | --- |
+| `mod_elasticsearch.html5` und `mod_elasticsearch_type_ahead.html5` | Markup der beiden Module. Eigene Varianten kannst du im Modul als Template auswählen. |
+| `elasticsearch_result.html5` | Markup für einen Treffer. Lege eine Variante mit dem Präfix `elasticsearch_result` an und wähle sie als Ergebnistemplate aus. |
+| `j_elasticsearch.html5` und `j_elasticsearch_type_ahead.html5` | JavaScript der Module, unter anderem für Anfragen, Vorschläge und das Nachladen von Treffern. |
+
+Die Vorlagen stehen in [`src/Resources/contao/templates/`](src/Resources/contao/templates/). Lege projektbezogene Varianten in Contao an, statt die mitgelieferten Dateien zu ändern. Mit `psPreventCssLoading` im Frontend-Modul lässt sich das Bundle-CSS abschalten; das JavaScript lädt weiterhin.
+
+Für dynamische Detailseiten, etwa Nachrichten oder Veranstaltungen, kann ein Template eigene Suchkategorien in den Seitenkopf schreiben:
+
+```php
 <?php
-// news_full.html5
-$GLOBALS['TL_HEAD']['search:type'] = '<meta name="search:type" content="news"/>';
-?>
+$GLOBALS['TL_HEAD']['search:type'] = '<meta name="search:type" content="news,veranstaltungen">';
 ```
 
-Die Kategorien müssen kleingeschrieben und dürfen keine Sonderzeichen enthalten (einschließlich "-", "_").
+Der Indexer liest das gerenderte HTML. Für ein Vorschaubild kannst du dort z. B. `<meta property="og:image" content="https://www.example.org/files/suche/vorschau.jpg">` ausgeben. Nach einer Änderung die Seite neu indexieren.
 
-Der search:type wird erst nach einem erneuten Aufbau des Suchindexes übernommen.
+### Eigene Suche per JavaScript
 
-### Frontend-Modul
-
-Es gibt zwei Frontend-Module "Elasticsearch" und "Elasticsearch Type Ahead". Lege dein gewünschtes Modul an und binde es in der Seite ein.
-
-### Suchindex aufbauen
-
-Jetzt kannst du den Suchindex aufbauen. Gehe dazu in die Systemwartung und klicke auf "Den Suchindex aktualisieren". Wenn die Seiten einmal indexiert sind, kannst du die Suche im Frontend aufrufen und testen.
-
-### Kategorien Texte einpflegen
-
-Nach der Indexierung stehen dir die Kategorien unter Elasticsearch → Kategorien zur Verfügung. Hier siehst du eine Auflistung aller gefundenen Kategorien. Zudem kannst du je Kategorie ein Label vergeben oder die Kategorie übersetzen.
-
-### Synonyme
-
-Es ist möglich, je Suchbegriff Synonyme anzulegen. Das kannst du unter Elasticsearch → Synonyme erledigen. Erstelle ein Synonym und trage beim "Suchbegriff" das wonach gesucht werden soll ein z.B. "Karriere". Und unter Synonyme andere Bezeichnungen für den Suchbegriff z.B. "Jobs", "Stellenbörse", "Arbeit" etc. Wenn Seitenbesucher einen der Synonyme in die Suche einträgt, dann wird nach "Karriere" gesucht.
-
-### Statistik
-
-Hier hast du einen Überblick über die gesuchten Suchbegriffe.
-
-### Bilder anzeigen
-
-Die Bilder für die Suche werden über die Open Graph Meta Tags gepflegt. Am besten installiert man eine Open Graph Erweiterung für Contao oder man vergibt je Seite ein og:image Tag. Der og:image wird erst nach einem erneuten Aufbau des Suchindexes übernommen.
-
-``` html
-<meta property=“og:image“ content="url"/>
-```
-
-
-## Entwickler:innen
-
-### AJAX-Abfrage
-
-Der folgende Code ist ein JavaScript-Skript, das eine Suchanfrage an einen Server sendet und die Ergebnisse im JSON-Format empfängt. Diese Ergebnisse können dann in einer eigenen Frontend-Anwendung verwendet werden. Der Code nutzt `XMLHttpRequest`, um eine POST-Anfrage zu senden und die Antwort zu verarbeiten.
+Verwende `query` in der URL und sende `module` (ID des Frontend-Moduls), `root` (ID des Website-Startpunkts) und optionale `categories[]` im Formular-Body. Die Endpunkte gehören zur Contao-Website; Suchserver-Zugangsdaten gehören nicht ins Browser-Skript.
 
 ```js
-<script>
-    (function () {
-        // Definieren der Suchanfrage
-        let strQuery = "Meine Anfrage"; // Das ist eure Suchabfrage
-        
-        // Definieren der Parameter für die Anfrage
-        let strParams = "module=28&root=33"; 
-        // Es müssen zwei Parameter übergeben werden:
-        // 1. "module": Die ID des Frontend-Moduls
-        // 2. "root": Die Root-ID in der Seitenstruktur
-        
-        // Erstellen eines neuen XMLHttpRequest-Objekts
-        let objXHttp = new XMLHttpRequest();
-        
-        // Festlegen einer Funktion, die aufgerufen wird, wenn sich der Zustand des XMLHttpRequest-Objekts ändert
-        objXHttp.onreadystatechange = function() {
-            // Überprüfen, ob die Anfrage abgeschlossen ist (readyState === 4) und ob sie erfolgreich war (status === 200)
-            if (this.readyState === 4 && this.status === 200) {
-                // Parsen der JSON-Antwort
-                let json = JSON.parse(this.responseText);
-                // Hier könnt ihr mit den Daten weiterarbeiten ;)
-                console.log(json); // Beispiel: Ausgabe der Daten in der Konsole
-            }
-        };
-        
-        // Öffnen der POST-Anfrage mit der URL und den Query-Parametern
-        objXHttp.open("POST", "/elastic/search/results?query=" + encodeURIComponent(strQuery), true);
-        
-        // Setzen des Content-Type-Headers für die Anfrage
-        objXHttp.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
-        
-        // Senden der Anfrage mit den Parametern
-        objXHttp.send(strParams);
-    })();
-</script>
+async function searchPro(query, { moduleId, rootId, categories = [], baseUrl = '/' }) {
+    const url = new URL('elastic/search/results', new URL(baseUrl, window.location.origin));
+    url.searchParams.set('query', query);
+
+    const body = new URLSearchParams({ module: String(moduleId), root: String(rootId) });
+    for (const category of categories) {
+        body.append('categories[]', category);
+    }
+
+    const response = await fetch(url, { method: 'POST', body });
+    if (!response.ok) {
+        throw new Error(`ProSearch: HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.results?.hits ?? [];
+}
 ```
 
-1. **Definieren der Suchanfrage und Parameter**:
+Bei einer Installation in einem Unterverzeichnis `baseUrl` mit abschließendem `/` setzen, z. B. `/contao/`.
 
-    ```js
-    let strQuery = "Meine Anfrage";
-    let strParams = "module=28&root=33";
-    ```
+| Endpunkt | Hinweise |
+| --- | --- |
+| `POST /elastic/search/results` | Die Antwort enthält `keywords` und `results`. Ein Treffer enthält u. a. `title`, `usedUrl`, `summary` und serverseitig gerendertes HTML in `template`. Mit `group=1` im Formular-Body kommen die Treffer als Kategoriengruppen statt als flache Liste. Für weitere Treffer den `sort`-Wert des letzten Treffers, sofern vorhanden, kommasepariert als URL-Parameter `search_after` übergeben. |
+| `POST /elastic/search/autocompletion` | Gleiche Grundparameter. Liefert Vorschläge in `results.hits` und gegebenenfalls Korrekturvorschläge in `results.didYouMean`. |
+| `POST /stat/click` | Erfasst einen Klick. `query` kommt in die URL, die Treffer-URL als `url` und optional `categories[]` in den Formular-Body. |
 
-   Hier werden die Suchanfrage und die benötigten Parameter (`module` und `root`) festgelegt.
+## Backend-Entwicklung
 
+### Vom Contao-Dokument zum Treffer
 
-2. **Erstellen des XMLHttpRequest-Objekts**:
+[`ProSearchIndexer`](src/Search/ProSearchIndexer.php) ist als `contao.search_indexer` registriert. Er prüft das Contao-Dokument, bevor [`Indices`](src/Search/Indices.php) und [`PDFIndices`](src/Search/PDFIndices.php) Inhalte aufbereiten. Zum Beispiel werden Seiten mit deaktivierter Suche und Inhalte aus der Frontend-Vorschau nicht indexiert. Die lokalen Suchdokumente liegen in `tl_indices`, strukturierte Zusatzdaten in `tl_microdata`. Der Adapter überträgt die Dokumente an den Suchserver. Bei der Ausgabe baut das Bundle Treffer aus den lokalen Daten auf und prüft bei geschützten Treffern die Mitgliedsgruppen.
 
-    ```js
-    let objXHttp = new XMLHttpRequest();
-    ```
+Für eigene Konsolenbefehle und Jobs: `ContaoFramework` injizieren und `initialize()` aufrufen, bevor Contao-Modelle oder `Contao\Database` verwendet werden. Datenbankzugriffe, die auf einer frischen CLI-Instanz getestet werden, decken Fehler auf, die im bereits initialisierten Backend nicht auffallen.
 
+### Hooks
 
-3. **Festlegen der Callback-Funktion**:
+Callbacks registrierst du im eigenen Projekt oder Bundle in der Contao-Konfiguration. Die ersten drei Hooks laufen dort, wo die Anfrage oder das Mapping vom Adapter tatsächlich aufgebaut wird. Bei Betrieb über den Lizenz-Proxy muss eine solche Änderung am ausführenden Suchdienst verfügbar sein; ein lokaler Hook verändert nicht den internen Query-Aufbau des entfernten Dienstes.
 
-    ```js
-    objXHttp.onreadystatechange = function() {
-        if (this.readyState === 4 && this.status === 200) {
-            let json = JSON.parse(this.responseText);
-            console.log(json);
-        }
-    };
-    ```
+| Hook | Callback-Parameter | Zweck |
+| --- | --- | --- |
+| `psCreateMapping` | `array &$params, array $options, object $adapter` | Mapping vor dem Anlegen des Index ändern. |
+| `psSearchQuery` | `array &$params, array $keywords, int $tryCounts, array $options, object $adapter` | Suchanfrage vor dem Versand an den Suchserver verändern. |
+| `psAutoCompilation` | `array &$params, array $keywords, array $options, object $adapter` | Anfrage für Suchvorschläge verändern. Der Hook-Name ist historisch. |
+| `psParseSearchResults` | `array $results, array $options, object $controller` | Die vorbereitete Ergebnisantwort bearbeiten und das geänderte Array zurückgeben. Dieser Hook läuft im Contao-Frontend-Controller. |
 
-   Diese Funktion wird jedes Mal aufgerufen, wenn sich der Zustand des XMLHttpRequest-Objekts ändert. Wenn die Anfrage abgeschlossen ist und erfolgreich war, wird die JSON-Antwort geparst und in der Konsole ausgegeben.
+Beispiel für die Registrierung eines Hooks in `contao/config/config.php`:
 
+```php
+<?php
+$GLOBALS['TL_HOOKS']['psParseSearchResults'][] = [\App\Search\SearchResultHook::class, 'onResults'];
+```
 
-4. **Öffnen der POST-Anfrage**:
+`App\Search\SearchResultHook` ist dabei eine eigene, per PSR-4 ladbare Klasse. Wenn du das Antwortformat erweiterst, lass die vorhandenen Felder stehen, damit die mitgelieferten Module weiter funktionieren.
 
-    ```js
-    objXHttp.open("POST", "/elastic/search/results?query=" + encodeURIComponent(strQuery), true);
-    ```
+## Ausblick auf ProSearch 4
 
-   Die Anfrage wird geöffnet, wobei die URL die Suchanfrage als Query-Parameter enthält.
+Die folgenden Funktionen gehören zum Entwicklungsbranch `next`, nicht zu `main`.
 
+- **Hybride Suche:** ProSearch 4 kombiniert klassische Stichwortsuche (BM25) mit Vektorsuche über Textabschnitte. So kann eine Anfrage wie „Karten für Kinder“ auch eine „Familienvorstellung“ finden. Das setzt Embeddings und einen Suchserver mit Hybrid-Unterstützung voraus. Ist die Vektorsuche nicht verfügbar, bleibt die Volltextsuche nutzbar.
+- **KI-Antwort mit Quellen:** Optional erzeugt die Suche über bluebot AI Cloud eine Antwort aus passenden Textabschnitten und verlinkt auf die Quellen. Die Anfrage dafür läuft getrennt von der Trefferliste; normale Treffer müssen nicht auf die Antwort warten.
+- **Externe Datenquellen:** Für passende Anfragen kann ProSearch 4 eine konfigurierte, lesende API abfragen, z. B. einen Veranstaltungskalender. Deren Ergebnisse erscheinen getrennt von den regulären Suchtreffern.
+- **Betrieb und Integration:** Eine Warteschlange trennt das Erfassen von Inhalten von der Übertragung an den ProSearch-Proxy. `next` enthält außerdem Befehle für Indexstatus, Synchronisation und Embedding-Backfill sowie neue `/prosearch/`-Endpunkte. Konfiguration und Frontend-Anbindung vor einem Wechsel mit der [README auf `next`](https://github.com/alnv/prosearch-indexer-contao-adapter-bundle/blob/next/README.md) abgleichen.
 
-5. **Setzen des Content-Type-Headers**:
+## Ansprechpartner
 
-    ```js
-    objXHttp.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
-    ```
-   Der Content-Type-Header wird auf `application/x-www-form-urlencoded` gesetzt.
-
-
-6. **Senden der Anfrage**:
-
-    ```js
-    objXHttp.send(strParams);
-    ```
-
-   Die Anfrage wird mit den Parametern gesendet.
-
-Mit diesem Skript könnt ihr eine Suchanfrage an den Server senden und die Ergebnisse im JSON-Format laden, um sie in eurer eigenen Frontend-Anwendung zu verwenden.
+- Vertrieb, Lizenz und Support: [SINEOS GmbH](https://www.sineos.de/)
+- Entwicklung: [Alexander Naumov](https://alexandernaumov.de/)
