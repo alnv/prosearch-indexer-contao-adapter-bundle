@@ -114,54 +114,38 @@ class Opensearch extends AbstractAdapter
         }
     }
 
-    public function deleteIndex($strIndicesId): void
+    public function deleteIndex($strIndicesId, bool $onlyMarked = false): bool
     {
-        $this->connect();
-
-        $strIndex = $this->getIndexName($this->getRootIdentifierFromIndicesId($strIndicesId));
         $objIndicesModel = IndicesModel::findByPk($strIndicesId);
-        $objMicrodataModel = MicrodataModel::findByPid($strIndicesId);
-
-        if (!$objIndicesModel) {
-            return;
+        if (!$objIndicesModel || ($onlyMarked && $objIndicesModel->state !== States::DELETE)) {
+            return true;
         }
 
+        $this->connect();
+        $strIndex = $this->getDeleteIndexName($objIndicesModel, $onlyMarked);
         if (!$this->getClient()) {
-            if ((new Proxy($this->strLicense))->deleteDocument($strIndex, $strIndicesId) === false) {
-                return;
-            }
-        } else {
-            $this->clientDelete($strIndex, $strIndicesId);
+            return false;
         }
-
-        if ($objMicrodataModel) {
-            while ($objMicrodataModel->next()) {
-                $objMicrodataModel->delete();
-            }
-        }
+        $this->clientDelete($strIndex, $strIndicesId);
+        $this->acknowledgeDeletion($objIndicesModel);
 
         System::getContainer()
             ->get('monolog.logger.contao')
             ->log(LogLevel::DEBUG, 'Index (' . $strIndex . ') document with ID ' . $strIndicesId . ' was deleted.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
 
-        $objIndicesModel->delete();
+        return true;
     }
 
     public function clientDelete($strIndex, $strIndicesId): void
     {
-        $arrExists = $this->getClient()->exists(['index' => $strIndex, 'id' => $strIndicesId]);
+        $params = ['index' => $strIndex, 'id' => $strIndicesId];
+        if (!$this->getClient()->exists($params)) {
+            return;
+        }
 
-        if ($arrExists === true || (is_array($arrExists) && ($arrExists['status'] ?? 404) === 200)) {
-            $this->getClient()->deleteByQuery([
-                'index' => $strIndex,
-                'body' => [
-                    'query' => [
-                        'term' => [
-                            'id' => $strIndicesId
-                        ]
-                    ]
-                ]
-            ]);
+        $result = $this->getClient()->delete($params);
+        if (($result['result'] ?? null) !== 'deleted' || (int) ($result['_shards']['failed'] ?? 0) > 0) {
+            throw new \RuntimeException('OpenSearch did not acknowledge the document deletion.');
         }
     }
 
@@ -194,12 +178,10 @@ class Opensearch extends AbstractAdapter
         return $arrDocuments;
     }
 
-    protected function createMapping(): void
+    protected function createMapping(?string $rootId = null): void
     {
-        $this->connect();
-
         $strAnalyzer = $this->arrOptions['analyzer'] ?? 'standard';
-        $strIndex = $this->getIndexName($this->arrOptions['rootPageId'] ?? 0);
+        $strIndex = $this->getIndexName($rootId ?: ($this->arrOptions['rootPageId'] ?? 0));
 
         $arrAnalyzer = $this->arrAnalyzer ?? [];
 
@@ -326,11 +308,11 @@ class Opensearch extends AbstractAdapter
         }
     }
 
-    public function indexByDocument($arrDocument): void
+    public function indexByDocument($arrDocument): bool
     {
         $objIndicesModel = IndicesModel::findByPk($arrDocument['id']);
         if (!$objIndicesModel) {
-            return;
+            return false;
         }
 
         $strIndex = $this->getIndexName($this->getRootIdentifierFromIndicesId($arrDocument['id']));
@@ -341,27 +323,19 @@ class Opensearch extends AbstractAdapter
             'body' => $arrDocument
         ];
 
-        if (!$this->getClient()) {
-            if ((new Proxy($this->strLicense))->indexDocument($arrParams) === false) {
-                return;
-            }
-        } else {
-            try {
-                $this->clientIndex($arrParams);
-            } catch (\Exception $e) {
-                Logger::set($e->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
-                return;
-            }
+        if (!$this->clientIndex($arrParams)) {
+            return false;
         }
 
-        $objIndicesModel->last_indexed = time();
-        $objIndicesModel->save();
+        $this->acknowledgeIndex($objIndicesModel);
+
+        return true;
     }
 
-    public function clientIndex($arrParams): void
+    public function clientIndex($arrParams): bool
     {
         if (!$this->getClient()) {
-            return;
+            return false;
         }
 
         try {
@@ -388,23 +362,26 @@ class Opensearch extends AbstractAdapter
             }
         } catch (\Exception $objError) {
             Logger::set($objError->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
-            return;
+            return false;
         }
+
+        return true;
     }
 
-    public function indexDocuments($strIndicesId): void
+    public function indexDocuments($strIndicesId): bool
     {
-        if (!$strIndicesId) {
-            return;
+        if (!$strIndicesId || !($record = IndicesModel::findByPk($strIndicesId)) || $record->state !== States::ACTIVE) {
+            return false;
         }
 
         $this->connect();
-        $arrDocuments = $this->getIndex($strIndicesId);
-        $this->createMapping();
-
-        foreach ($arrDocuments as $arrDocument) {
-            $this->indexByDocument($arrDocument);
+        if (!$this->getClient() || !($document = $this->createDocument($strIndicesId))) {
+            return false;
         }
+
+        $this->createMapping($this->getRootIdentifierFromIndicesId($strIndicesId));
+
+        return $this->indexByDocument($document);
     }
 
     public function createDocument($strIndicesId): bool|array
@@ -447,9 +424,6 @@ class Opensearch extends AbstractAdapter
             }
             $arrDocument[$strField] = $varValues;
         }
-
-        $objIndices->last_indexed = time();
-        $objIndices->save();
 
         return $arrDocument;
     }

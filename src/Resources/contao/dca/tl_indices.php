@@ -118,9 +118,10 @@ $GLOBALS['TL_DCA']['tl_indices'] = [
             }
 
             $objIndices->document = serialize($arrDocumentData);
+            $objIndices->markContentChanged();
             $objIndices->save();
 
-            Message::addInfo('Änderungen werden erst bei einer Re-Indexierung übernommen!');
+            Message::addInfo('Änderungen werden bei der nächsten Synchronisation oder manuellen Re-Indexierung übernommen.');
         }],
         'ondelete_callback' => [function (DataContainer $objDataContainer) {
             $objElasticsearch = (new Adapter())->getInstance((new Options())->getOptions());

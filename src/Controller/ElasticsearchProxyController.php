@@ -71,7 +71,9 @@ class ElasticsearchProxyController extends AbstractController
             ]);
         }
 
-        $objElasticsearch->clientIndex($body['body'] ?? []);
+        if (!$objElasticsearch->clientIndex($body['body'] ?? [])) {
+            return new JsonResponse(['error' => true], 502);
+        }
 
         return new JsonResponse([
             'success' => true

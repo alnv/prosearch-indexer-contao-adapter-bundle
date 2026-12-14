@@ -38,17 +38,11 @@ class Proxy
                 'connect_timeout' => 10,
             ]);
 
-            $state = \json_decode($response->getBody()->getContents(), true);
-            if (isset($state['error'])) {
-                return false;
-            }
-
+            return $this->isAcknowledged($response->getBody()->getContents());
         } catch (\Exception $e) {
-            Logger::set($e->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
+            Logger::set('Proxy indexing request failed (' . $e::class . ').', LogLevel::ERROR, __METHOD__);
             return false;
         }
-
-        return true;
     }
 
     public function deleteDatabase($strIndex): bool
@@ -66,6 +60,10 @@ class Proxy
 
     public function deleteDocument($strIndex, $strDocumentId): bool
     {
+        if (!$this->strLicence) {
+            return false;
+        }
+
         $objClient = new Client();
         $response = $objClient->request('POST', $this->strProxyDomain . '/search/delete', [
             'json' => [
@@ -78,12 +76,14 @@ class Proxy
             'connect_timeout' => 10
         ]);
 
-        $state = \json_decode($response->getBody()->getContents(), true);
-        if (isset($state['error'])) {
-            return false;
-        }
+        return $this->isAcknowledged($response->getBody()->getContents());
+    }
 
-        return true;
+    private function isAcknowledged(string $body): bool
+    {
+        $state = \json_decode($body, true);
+
+        return is_array($state) && ($state['success'] ?? false) === true && !isset($state['error']);
     }
 
     public function indexMapping($arrParams): bool
@@ -108,7 +108,7 @@ class Proxy
             }
 
         } catch (\Exception $e) {
-            Logger::set($e->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
+            Logger::set('Proxy mapping request failed (' . $e::class . ').', LogLevel::ERROR, __METHOD__);
             return false;
         }
 

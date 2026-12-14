@@ -25,6 +25,7 @@
     "php": "^8.3",
     "ext-curl": "*",
     "contao/core-bundle": "~4.13 || ~5.0",
+    "symfony/lock": "^5.4 || ^6.4 || ^7.0 || ^8.0",
     "fusonic/opengraph": "^3.0",
     "smalot/pdfparser": "^2.12",
     "guzzlehttp/guzzle": "^7.10",

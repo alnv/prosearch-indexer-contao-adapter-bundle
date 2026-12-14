@@ -118,7 +118,7 @@ class Indices extends Searcher
         }
 
         $objIndicesModel->url = $strUrl;
-        $objIndicesModel->tstamp = time();
+        $objIndicesModel->markContentChanged();
         $objIndicesModel->state = States::ACTIVE;
         $objIndicesModel->language = $strLanguage;
         $objIndicesModel->types = $arrSearchTypes;

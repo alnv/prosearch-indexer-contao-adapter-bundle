@@ -2,7 +2,7 @@
 
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Search;
 
-use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Elasticsearch;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Adapter;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Adapter\Options;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Logger;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
@@ -100,7 +100,7 @@ class PDFIndices extends Searcher
 
                 $arrDocument = [
                     'text' => $arrText,
-                    'document' => [Text::tokenize($objPdf->getText())],
+                    'document' => [Text::tokenize(Text::toValidUtf8($objPdf->getText()))],
                     'strong' => [],
                     'h1' => [],
                     'h2' => [],
@@ -136,7 +136,7 @@ class PDFIndices extends Searcher
                     $objIndicesModel->description = ($strMetaDescription ?: $strMetaAlt);
                 }
 
-                $objIndicesModel->tstamp = time();
+                $objIndicesModel->markContentChanged();
                 $objIndicesModel->url = $strUrl;
                 $objIndicesModel->origin_url = $_strUrl;
                 $objIndicesModel->state = States::ACTIVE;
@@ -156,7 +156,7 @@ class PDFIndices extends Searcher
                 $objOptions->setLanguage($strLanguage);
                 $objOptions->setRootPageId($objPage->rootId);
 
-                (new Elasticsearch($objOptions->getOptions()))->indexDocuments($objIndicesModel->id);
+                (new Adapter())->getInstance($objOptions->getOptions())->indexDocuments($objIndicesModel->id);
 
             } catch (\Exception $exception) {
                 Logger::set($exception->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);

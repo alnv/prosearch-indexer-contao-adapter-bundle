@@ -1,10 +1,25 @@
+parameters:
+  env(PROSEARCH_AUTO_DELETE_ENABLED): '0'
+  env(PROSEARCH_SYNC_ENABLED): '0'
+
 services:
   _defaults:
     autowire: true
     autoconfigure: true
   Alnv\ProSearchIndexerContaoAdapterBundle\Cron\DeleteIndices:
+    arguments:
+      $enabled: '%env(bool:PROSEARCH_AUTO_DELETE_ENABLED)%'
     tags:
-      - { name: contao.cron, interval: minutely }
+      - { name: contao.cronjob, interval: minutely }
+  Alnv\ProSearchIndexerContaoAdapterBundle\Cron\SynchronizeIndices:
+    arguments:
+      $enabled: '%env(bool:PROSEARCH_SYNC_ENABLED)%'
+    tags:
+      - { name: contao.cronjob, interval: minutely }
+  Alnv\ProSearchIndexerContaoAdapterBundle\Cron\IndexMaintenance:
+    arguments:
+      $connection: '@database_connection'
+      $lockDirectory: '%kernel.project_dir%/var/lock'
   Alnv\ProSearchIndexerContaoAdapterBundle\Controller\ElasticsearchController:
     public: true
   Alnv\ProSearchIndexerContaoAdapterBundle\Controller\ElasticsearchProxyController:

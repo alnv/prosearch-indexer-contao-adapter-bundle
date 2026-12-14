@@ -32,7 +32,7 @@ class Authorization
         return trim($host) . ($port ? ':' . $port : '');
     }
 
-    public function pluckKeyFromKeysGlobalByDomain(array $keys, string $domain): string
+    public function pluckKeyFromKeysGlobalByDomain(array $keys, string $domain, bool $allowFallback = true): string
     {
         $domain = $this->parseDomain($domain);
 
@@ -42,7 +42,7 @@ class Authorization
             }
         }
 
-        return $keys[0]['key'] ?? '';
+        return $allowFallback ? ($keys[0]['key'] ?? '') : '';
     }
 
     /**
@@ -90,7 +90,7 @@ class Authorization
         }
 
         try {
-            $objClient = new Client();
+            $objClient = new Client(['timeout' => 10, 'connect_timeout' => 5]);
             $request = new Request('GET', $this->strUrl . '/' . $this->strMethod . $licenseFragments['license'], [
                 'Authorization' => 'Bearer ' . ($licenseFragments['authToken'] ?? ''),
                 'Accept' => 'application/json',
@@ -111,7 +111,7 @@ class Authorization
             }
 
         } catch (\Exception $objError) {
-            Logger::set($objError->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
+            Logger::set('License verification request failed (' . $objError::class . ').', LogLevel::ERROR, __METHOD__);
         }
 
         return false;

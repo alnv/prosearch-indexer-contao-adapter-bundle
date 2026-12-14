@@ -50,8 +50,10 @@ class Elasticsearch extends AbstractAdapter
         ]
     ];
 
-    public function connect(): void
+    public function connect(?string $documentUrl = null): void
     {
+        $this->objClient = null;
+        $this->strLicense = '';
         $this->arrCredentials = (new Credentials())->getCredentials();
         if ($this->arrCredentials === false) {
             return;
@@ -83,17 +85,22 @@ class Elasticsearch extends AbstractAdapter
                 break;
             case 'licence':
                 $objAuthorization = new Authorization();
-                $domain = Environment::get('httpHost');
-                $domain = $objAuthorization->parseDomain($domain);
+                $cliDocument = PHP_SAPI === 'cli' && $documentUrl !== null;
+                if ($cliDocument && !parse_url($documentUrl, PHP_URL_HOST)) {
+                    return;
+                }
+                $domain = $objAuthorization->parseDomain($cliDocument ? $documentUrl : Environment::get('httpHost'));
                 $arrLicenseKeys = StringUtil::deserialize($this->arrCredentials['keys'], true);
 
                 if (empty($arrLicenseKeys)) {
                     $license = $this->arrCredentials['key'] ?? '';
                 } else {
-                    $license = $objAuthorization->pluckKeyFromKeysGlobalByDomain($arrLicenseKeys, $domain);
+                    $license = $objAuthorization->pluckKeyFromKeysGlobalByDomain($arrLicenseKeys, $domain, !$cliDocument);
                 }
 
-                $this->strLicense = $objAuthorization->encodeLicense($license, $domain, ($this->arrCredentials['authToken'] ?? ''));
+                if ($license !== '' && $domain !== '' && $domain !== ':') {
+                    $this->strLicense = $objAuthorization->encodeLicense($license, $domain, ($this->arrCredentials['authToken'] ?? ''));
+                }
                 return;
         }
 
@@ -150,53 +157,49 @@ class Elasticsearch extends AbstractAdapter
         \curl_close($objCurl);
     }
 
-    public function deleteIndex($strIndicesId): void
+    public function deleteIndex($strIndicesId, bool $onlyMarked = false): bool
     {
-        $this->connect();
-
-        $strIndex = $this->getIndexName($this->getRootIdentifierFromIndicesId($strIndicesId));
         $objIndicesModel = IndicesModel::findByPk($strIndicesId);
-        $objMicrodataModel = MicrodataModel::findByPid($strIndicesId);
-
-        if (!$objIndicesModel) {
-            return;
+        if (!$objIndicesModel || ($onlyMarked && $objIndicesModel->state !== States::DELETE)) {
+            return true;
         }
 
+        $this->connect((string) $objIndicesModel->url);
+        $strIndex = $this->getDeleteIndexName($objIndicesModel, $onlyMarked);
+
         if (!$this->getClient()) {
-            if ((new Proxy($this->strLicense))->deleteDocument($strIndex, $strIndicesId) === false) {
-                return;
+            if ($this->strLicense === '' || !(new Proxy($this->strLicense))->deleteDocument($strIndex, $strIndicesId)) {
+                return false;
             }
 
         } else {
             $this->clientDelete($strIndex, $strIndicesId);
         }
 
-        if ($objMicrodataModel) {
-            while ($objMicrodataModel->next()) {
-                $objMicrodataModel->delete();
-            }
-        }
+        $this->acknowledgeDeletion($objIndicesModel);
 
         System::getContainer()
             ->get('monolog.logger.contao')
             ->log(LogLevel::DEBUG, 'Index (' . $strIndex . ') document with ID ' . $strIndicesId . ' was deleted.', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
 
-        $objIndicesModel->delete();
+        return true;
     }
 
     public function clientDelete($strIndex, $strIndicesId): void
     {
-        if ($this->getClient()->exists(['index' => $strIndex, 'id' => $strIndicesId])->asBool()) {
-            $this->getClient()->deleteByQuery([
-                'index' => $strIndex,
-                'body' => [
-                    'query' => [
-                        'term' => [
-                            'id' => $strIndicesId
-                        ]
-                    ]
-                ]
-            ]);
+        $params = ['index' => $strIndex, 'id' => $strIndicesId];
+        $exists = $this->getClient()->exists($params);
+        if ($exists->getStatusCode() === 404) {
+            return;
+        }
+        if (!$exists->asBool()) {
+            throw new \RuntimeException('Elasticsearch could not verify the document (HTTP ' . $exists->getStatusCode() . ').');
+        }
+
+        $result = $this->getClient()->delete($params);
+        $ack = $result->asBool() ? $result->asArray() : [];
+        if (($ack['result'] ?? null) !== 'deleted' || (int) ($ack['_shards']['failed'] ?? 0) > 0) {
+            throw new \RuntimeException('Elasticsearch did not acknowledge the document deletion.');
         }
     }
 
@@ -232,8 +235,6 @@ class Elasticsearch extends AbstractAdapter
 
     protected function createMapping($rootId = null): void
     {
-        $this->connect();
-
         $strAnalyzer = $this->arrOptions['analyzer'];
         $strIndex = $this->getIndexName($rootId ?: $this->arrOptions['rootPageId']);
         $arrAnalyzer = $this->arrAnalyzer;
@@ -432,11 +433,11 @@ class Elasticsearch extends AbstractAdapter
         }
     }
 
-    protected function indexByDocument($arrDocument): void
+    protected function indexByDocument($arrDocument): bool
     {
         $objIndicesModel = IndicesModel::findByPk($arrDocument['id']);
         if (!$objIndicesModel) {
-            return;
+            return false;
         }
 
         $strIndex = $this->getIndexName($this->getRootIdentifierFromIndicesId($objIndicesModel->id));
@@ -449,19 +450,20 @@ class Elasticsearch extends AbstractAdapter
 
         if (!$this->getClient()) {
             if (!(new Proxy($this->strLicense))->indexDocument($arrParams)) {
-                return;
+                return false;
             }
         } else {
             try {
                 $this->clientIndex($arrParams);
             } catch (\Exception $e) {
                 Logger::set($e->getMessage(), LogLevel::ERROR, __CLASS__ . '::' . __FUNCTION__);
-                return;
+                return false;
             }
         }
 
-        $objIndicesModel->last_indexed = time();
-        $objIndicesModel->save();
+        $this->acknowledgeIndex($objIndicesModel);
+
+        return true;
     }
 
     public function clientIndex($arrParams): bool
@@ -495,25 +497,20 @@ class Elasticsearch extends AbstractAdapter
         return true;
     }
 
-    public function indexDocuments($strIndicesId): void
+    public function indexDocuments($strIndicesId): bool
     {
-        if (!$strIndicesId) {
-            return;
+        if (!$strIndicesId || !($record = IndicesModel::findByPk($strIndicesId)) || $record->state !== States::ACTIVE) {
+            return false;
         }
 
-        $rootIds = [];
-        $this->connect();
-        $arrDocuments = $this->getIndex($strIndicesId);
-
-        foreach ($arrDocuments as $arrDocument) {
-            $rootId = $this->getRootIdentifierFromIndicesId($arrDocument['id']);
-            if (!\in_array($rootId, $rootIds)) {
-                $this->createMapping($rootId);
-                $rootIds[] = $rootId;
-            }
-
-            $this->indexByDocument($arrDocument);
+        $this->connect((string) $record->url);
+        if ((!$this->getClient() && $this->strLicense === '') || !($document = $this->createDocument($strIndicesId))) {
+            return false;
         }
+
+        $this->createMapping($this->getRootIdentifierFromIndicesId($strIndicesId));
+
+        return $this->indexByDocument($document);
     }
 
     public function createDocument($strIndicesId): bool|array
@@ -556,8 +553,6 @@ class Elasticsearch extends AbstractAdapter
             }
             $arrDocument[$strField] = $varValues;
         }
-
-        $objIndices->save();
 
         return $arrDocument;
     }
