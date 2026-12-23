@@ -28,7 +28,7 @@ class ProxyClient
 
     public function __construct(
         private readonly HttpClientInterface $client,
-        string                               $baseUrl = 'https://elasticsearch.sineos.de',
+        string                               $baseUrl = 'https://prosearch.sineos.de/',
         #[\SensitiveParameter] string        $apiKey = '',
         private readonly bool                $verifyTls = true,
         private readonly float               $timeout = 30.0,

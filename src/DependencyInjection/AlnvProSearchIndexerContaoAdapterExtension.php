@@ -13,7 +13,7 @@ class AlnvProSearchIndexerContaoAdapterExtension extends Extension
     public function load(array $configs, ContainerBuilder $container): void
     {
         foreach ([
-                     'PROSEARCH_PROXY_URL' => 'https://elasticsearch.sineos.de',
+                     'PROSEARCH_PROXY_URL' => 'https://prosearch.sineos.de/',
                      'PROSEARCH_PROXY_API_KEY' => '',
                      'PROSEARCH_PROXY_VERIFY_TLS' => 'true',
                      'PROSEARCH_QUEUE_CRON' => 'true',

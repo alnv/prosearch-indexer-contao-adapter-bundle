@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\Collector;
 
 use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\Logger;
+use Alnv\ProSearchIndexerContaoAdapterBundle\Helpers\States;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\Extraction\DocumentExtractionException;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\Extraction\PdfTextExtractor;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\Extraction\TextNormalizer;
@@ -12,6 +13,7 @@ use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndexDocument;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\IndicesRepository;
 use Alnv\ProSearchIndexerContaoAdapterBundle\Indexing\SaveResult;
 use Contao\CoreBundle\Search\Document;
+use Contao\File;
 use Contao\FilesModel;
 use Contao\Frontend;
 use Contao\PageModel;
@@ -68,7 +70,11 @@ class PdfDocumentCollector
                 }
 
                 $url = $domain . '/' . $file->path;
-                $results[] = $this->collectFile($file, $url, $link, $language, $document, $page, $meta);
+                $result = $this->collectFile($file, $url, $link, $language, $document, $page, $meta);
+
+                if (null !== $result) {
+                    $results[] = $result;
+                }
             } catch (\Throwable $e) {
                 Logger::set(\sprintf('ProSearch PDF (%s): %s', $path, $e->getMessage()), LogLevel::ERROR, __METHOD__);
             }
@@ -82,10 +88,19 @@ class PdfDocumentCollector
         $this->handled = [];
     }
 
-    private function collectFile(FilesModel $file, string $url, \DOMElement $link, string $language, Document $document, ?PageModel $page, array $meta): SaveResult
+    private function collectFile(FilesModel $file, string $url, \DOMElement $link, string $language, Document $document, ?PageModel $page, array $meta): ?SaveResult
     {
+        if (!self::isPublic($file->path)) {
+            $state = $this->repository->findSourceState($url);
+
+            if (null !== $state && States::DELETE !== $state['state']) {
+                $this->repository->markDeleted([$state['id']]);
+            }
+
+            return null;
+        }
+
         $absolutePath = $this->projectDir . '/' . $file->path;
-        // the extractor version re-extracts unchanged files after a change of the text preparation
         $sourceHash = hash('sha256', ($file->hash ?? '') . '|' . (is_file($absolutePath) ? filesize($absolutePath) . '|' . filemtime($absolutePath) : 'missing') . '|v' . PdfTextExtractor::VERSION);
         $state = $this->repository->findSourceState($url);
 
@@ -141,6 +156,13 @@ class PdfDocumentCollector
             groups: array_values(array_map('strval', (array)($meta['groups'] ?? []))),
             sourceHash: $sourceHash,
         ));
+    }
+
+    private static function isPublic(string $path): bool
+    {
+        $file = new File($path);
+
+        return $file->exists() && $file->isUnprotected();
     }
 
     public static function filePath(string $href): ?string

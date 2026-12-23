@@ -38,10 +38,8 @@
             postalCode: 'PLZ',
             city: 'Ort',
             country: 'Land (ISO-Code, z. B. DE)',
-            acceptTerms: 'Ich akzeptiere die AGB von bluebot AI Cloud.',
-            acceptPrivacy: 'Ich habe die Datenschutzerklärung von bluebot AI Cloud gelesen.',
-            terms: 'AGB',
-            privacy: 'Datenschutzerklärung',
+            acceptTerms: 'Ich akzeptiere die [AGB] von bluebot AI Cloud.',
+            acceptPrivacy: 'Ich habe die [Datenschutzerklärung] von bluebot AI Cloud gelesen.',
             submitRegister: 'Konto anlegen',
             codeSent: 'Wir haben einen Bestätigungscode an {e} gesendet (falls die Adresse noch nicht registriert ist). Bitte den Code aus der E-Mail eingeben.',
             code: 'Code aus der E-Mail',
@@ -169,10 +167,8 @@
             postalCode: 'Postal code',
             city: 'City',
             country: 'Country (ISO code, e.g. DE)',
-            acceptTerms: 'I accept the terms of bluebot AI Cloud.',
-            acceptPrivacy: 'I have read the privacy policy of bluebot AI Cloud.',
-            terms: 'Terms',
-            privacy: 'Privacy policy',
+            acceptTerms: 'I accept the [terms] of bluebot AI Cloud.',
+            acceptPrivacy: 'I have read the [privacy policy] of bluebot AI Cloud.',
             submitRegister: 'Create account',
             codeSent: 'We sent a verification code to {e} (if the address is not registered yet). Please enter the code from the e-mail.',
             code: 'Code from the e-mail',
@@ -300,10 +296,8 @@
             "postalCode": "Code postal",
             "city": "Ville",
             "country": "Pays (code ISO, p. ex. FR)",
-            "acceptTerms": "J’accepte les conditions de bluebot AI Cloud.",
-            "acceptPrivacy": "J’ai lu la politique de confidentialité de bluebot AI Cloud.",
-            "terms": "Conditions",
-            "privacy": "Politique de confidentialité",
+            "acceptTerms": "J’accepte les [conditions] de bluebot AI Cloud.",
+            "acceptPrivacy": "J’ai lu la [politique de confidentialité] de bluebot AI Cloud.",
             "submitRegister": "Créer le compte",
             "codeSent": "Nous avons envoyé un code de vérification à {e} (si l’adresse n’est pas encore enregistrée). Veuillez saisir le code reçu par e-mail.",
             "code": "Code reçu par e-mail",
@@ -437,10 +431,8 @@
             "postalCode": "Código postal",
             "city": "Ciudad",
             "country": "País (código ISO, p. ej. ES)",
-            "acceptTerms": "Acepto las condiciones de bluebot AI Cloud.",
-            "acceptPrivacy": "He leído la política de privacidad de bluebot AI Cloud.",
-            "terms": "Condiciones",
-            "privacy": "Política de privacidad",
+            "acceptTerms": "Acepto las [condiciones] de bluebot AI Cloud.",
+            "acceptPrivacy": "He leído la [política de privacidad] de bluebot AI Cloud.",
             "submitRegister": "Crear cuenta",
             "codeSent": "Hemos enviado un código de verificación a {e} (si la dirección aún no está registrada). Introduzca el código del correo.",
             "code": "Código del correo",
@@ -574,10 +566,8 @@
             "postalCode": "CAP",
             "city": "Città",
             "country": "Paese (codice ISO, ad es. IT)",
-            "acceptTerms": "Accetto le condizioni di bluebot AI Cloud.",
-            "acceptPrivacy": "Ho letto l’informativa sulla privacy di bluebot AI Cloud.",
-            "terms": "Condizioni",
-            "privacy": "Informativa sulla privacy",
+            "acceptTerms": "Accetto le [condizioni] di bluebot AI Cloud.",
+            "acceptPrivacy": "Ho letto l’[informativa sulla privacy] di bluebot AI Cloud.",
             "submitRegister": "Crea account",
             "codeSent": "Abbiamo inviato un codice di verifica a {e} (se l’indirizzo non è ancora registrato). Inserire il codice ricevuto via e-mail.",
             "code": "Codice ricevuto via e-mail",
@@ -1573,8 +1563,11 @@
         ]);
         var terms = h('input', {type: 'checkbox', id: 'ps-emb-accept_terms', class: 'tl_checkbox', required: true});
         var privacy = h('input', {type: 'checkbox', id: 'ps-emb-accept_privacy', class: 'tl_checkbox', required: true});
-        var link = function (url, text) {
-            return url ? h('a', {href: url, target: '_blank', rel: 'noopener noreferrer', text: text}) : null;
+        // links the part of the sentence in square brackets
+        var linked = function (sentence, url) {
+            var parts = sentence.split(/[\[\]]/);
+
+            return [parts[0], url ? h('a', {href: url, target: '_blank', rel: 'noopener noreferrer', text: parts[1]}) : parts[1], parts[2]];
         };
         var status = h('div', {class: 'ps-emb__status', 'aria-live': 'polite'});
         var submit = h('button', {type: 'submit', class: 'tl_submit', text: t.submitRegister});
@@ -1592,8 +1585,8 @@
             this.field('ps-emb-postal_code', t.postalCode, input('postal_code', 'text', false, {autocomplete: 'postal-code'})),
             this.field('ps-emb-city', t.city, input('city', 'text', false, {autocomplete: 'address-level2'})),
             this.field('ps-emb-country_code', t.country, input('country_code', 'text', true, {maxlength: 2, value: 'DE', autocomplete: 'country'})),
-            h('div', {class: 'ps-emb__field ps-emb__field--wide ps-emb__check'}, [terms, h('label', {for: 'ps-emb-accept_terms'}, [t.acceptTerms, ' ', link(this.config.termsUrl, t.terms)])]),
-            h('div', {class: 'ps-emb__field ps-emb__field--wide ps-emb__check'}, [privacy, h('label', {for: 'ps-emb-accept_privacy'}, [t.acceptPrivacy, ' ', link(this.config.privacyUrl, t.privacy)])]),
+            h('div', {class: 'ps-emb__field ps-emb__field--wide ps-emb__check'}, [terms, h('label', {for: 'ps-emb-accept_terms'}, linked(t.acceptTerms, this.config.termsUrl))]),
+            h('div', {class: 'ps-emb__field ps-emb__field--wide ps-emb__check'}, [privacy, h('label', {for: 'ps-emb-accept_privacy'}, linked(t.acceptPrivacy, this.config.privacyUrl))]),
             h('div', {class: 'ps-emb__buttons ps-emb__field--wide'}, [submit]),
             h('div', {class: 'ps-emb__field--wide'}, [status])
         ]);

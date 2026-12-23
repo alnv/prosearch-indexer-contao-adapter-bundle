@@ -383,7 +383,7 @@ vendor/bin/contao-console prosearch:embeddings:backfill --dry-run # fehlende Emb
 
 | Variable | Bedeutung |
 |---|---|
-| `PROSEARCH_PROXY_URL` | Proxy, wenn im Backend keiner eingetragen ist (Standard: SINEOS) |
+| `PROSEARCH_PROXY_URL` | Proxy, wenn im Backend keiner eingetragen ist (Standard: `https://prosearch.sineos.de/`) |
 | `PROSEARCH_PROXY_API_KEY` | optionaler API-Key des Proxys |
 | `PROSEARCH_PROXY_VERIFY_TLS` | TLS-Prüfung, nur lokal abschalten |
 | `PROSEARCH_QUEUE_CRON` | `false` = keine automatische Übertragung (Staging) |

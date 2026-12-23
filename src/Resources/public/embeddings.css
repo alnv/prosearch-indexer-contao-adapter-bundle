@@ -241,6 +241,10 @@
     gap: 6px;
 }
 
+.ps-emb__check a {
+    text-decoration: underline;
+}
+
 .ps-emb__buttons {
     display: flex;
     flex-wrap: wrap;
