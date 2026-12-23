@@ -50,11 +50,11 @@ class PDFIndices extends Searcher
             $arrUrl = \parse_url($strHref);
             $strFile = '';
 
-            if (\strpos(($arrUrl['path'] ?? ''), '.pdf') !== false) {
+            if (\stripos(($arrUrl['path'] ?? ''), '.pdf') !== false) {
                 $strFile = \ltrim($arrUrl['path'], '/');
             } elseif (isset($arrUrl['query'])) {
                 \parse_str($arrUrl['query'], $params);
-                if (isset($params['p']) && \strpos($params['p'], '.pdf') !== false) {
+                if (\is_string($params['p'] ?? null) && \stripos($params['p'], '.pdf') !== false) {
                     $strFile = 'files/' . $params['p'];
                 }
             }
@@ -71,11 +71,20 @@ class PDFIndices extends Searcher
             if (!$objFile) continue;
 
             $_File = new File($objFile->path);
-            if (($_File->filesize / 1000001) > 5) {
+            if (!$_File->exists() || !$_File->isUnprotected()) {
+                $objProtected = IndicesModel::findByUrl($strDomain . '/' . $objFile->path);
+                if ($objProtected) {
+                    $objProtected->state = States::DELETE;
+                    $objProtected->save();
+                }
 
+                continue;
+            }
+
+            if (($_File->filesize / 1000001) > 5) {
                 System::getContainer()
                     ->get('monolog.logger.contao')
-                    ->log(LogLevel::ERROR, 'PDF Parser (' . $objFile->path . '): MAX 5mb allowed!', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
+                    ->log(LogLevel::ERROR, 'PDF Parser (' . $objFile->path . '): MAX 5MB allowed!', ['contao' => new ContaoContext(__CLASS__ . '::' . __FUNCTION__)]);
 
                 continue;
             }
@@ -90,7 +99,6 @@ class PDFIndices extends Searcher
             $strFilename = StringUtil::specialchars($_File->basename);
 
             try {
-
                 $objParser = new Parser();
                 $strRootDir = System::getContainer()->getParameter('kernel.project_dir');
                 $objPdf = $objParser->parseFile($strRootDir . '/' . $objFile->path);
@@ -124,7 +132,7 @@ class PDFIndices extends Searcher
                 $arrSettings = StringUtil::deserialize($objIndicesModel->settings, true);
 
                 if (in_array('preventIndex', $arrSettings)) {
-                    return;
+                    continue;
                 }
 
                 $objPage = PageModel::findByPk($meta['pageId']);
@@ -164,14 +172,15 @@ class PDFIndices extends Searcher
         }
     }
 
-    protected function isPdf($url): bool
+    protected function isPdf(string $url): bool
     {
 
-        $arrUrl = \parse_url($url);
+        $arrUrl = \parse_url($url) ?: [];
         \parse_str($arrUrl['query'] ?? '', $arrParams);
 
-        return (isset($arrParams['f']) && \str_ends_with(strtolower($arrParams['f']), '.pdf')) ||
-            (isset($arrParams['p']) && \str_ends_with(\strtolower($arrParams['p']), '.pdf')) ||
-            (\str_ends_with(\strtolower($arrUrl['path'] ?? ''), '.pdf'));
+        $strParam = $arrParams['p'] ?? '';
+
+        return \str_ends_with(\strtolower($arrUrl['path'] ?? ''), '.pdf')
+            || (\is_string($strParam) && \str_ends_with(\strtolower($strParam), '.pdf'));
     }
 }
