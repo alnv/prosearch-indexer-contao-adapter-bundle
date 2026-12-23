@@ -28,10 +28,23 @@ final class LicenseProviderTest extends TestCase
     public function testUsesRequestHostAndKeyDomainWithoutHost(): void
     {
         $provider = $this->provider(['keys' => serialize([['key' => 'K1', 'domain' => 'www.a.de']])], 'www.a.de:8080');
-        $this->assertSame(['K1', 'a.de:8080', ''], $this->decode($provider->getLicenseIdentifier()));
+        $this->assertSame(['K1', 'a.de', ''], $this->decode($provider->getLicenseIdentifier()));
 
         $cli = $this->provider(['keys' => serialize([['key' => 'K1', 'domain' => 'www.a.de']])], '');
         $this->assertSame(['K1', 'a.de', ''], $this->decode($cli->getLicenseIdentifier()), 'CLI uses the domain of the first key');
+    }
+
+    public function testSearchAndIndexingYieldTheSameIdentifierDespiteThePort(): void
+    {
+        $keys = [['key' => 'K1', 'domain' => 'a.de'], ['key' => 'K2', 'domain' => 'b.test']];
+        $provider = $this->provider(['keys' => serialize($keys)], 'b.test:8890');
+
+        $this->assertSame(['K2', 'b.test', ''], $this->decode($provider->getLicenseIdentifier()));
+        $this->assertSame($provider->getLicenseIdentifier('b.test'), $provider->getLicenseIdentifier());
+
+        // keys saved with a port by earlier versions keep matching
+        $saved = $this->provider(['keys' => serialize([['key' => 'K1', 'domain' => 'a.de'], ['key' => 'K2', 'domain' => 'b.test:8890']])], 'b.test:8890');
+        $this->assertSame(['K2', 'b.test', ''], $this->decode($saved->getLicenseIdentifier()));
     }
 
     public function testSingleKeyFieldAndMissingCredentials(): void
@@ -46,7 +59,7 @@ final class LicenseProviderTest extends TestCase
 
         // value produced by Authorization::encodeLicense() of adapter 3.x
         $this->assertSame(rtrim(strtr(base64_encode('L::d.de::t+/'), '+/', '-_'), '='), $provider->encodeLicense('L', 'd.de', 't+/'));
-        $this->assertSame('example.org:8080', $provider->parseDomain('https://WWW.example.org:8080/x'));
+        $this->assertSame('example.org', $provider->parseDomain('https://WWW.example.org:8080/x'), 'the port is not part of the license domain');
         $this->assertSame('example.org', $provider->parseDomain('www.example.org'));
     }
 

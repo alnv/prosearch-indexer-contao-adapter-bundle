@@ -82,12 +82,15 @@ class LicenseProvider
         return $this->encodeLicense($license, $domain, (string)($credentials['authToken'] ?? ''));
     }
 
+    /**
+     * Host name without "www." and port. The port is dropped on purpose: searches know the browser address
+     * (host:port), indexing, crawler and cron only the host name. Both must yield the same license identifier.
+     */
     public function parseDomain(string $domain): string
     {
         $hasScheme = null !== parse_url($domain, PHP_URL_SCHEME);
         $fragments = parse_url($hasScheme ? $domain : 'https://' . $domain) ?: [];
         $host = $fragments['host'] ?? '';
-        $port = $fragments['port'] ?? '';
 
         if (!$host) {
             return $domain;
@@ -95,7 +98,7 @@ class LicenseProvider
 
         $host = preg_replace('/^www\./i', '', $host);
 
-        return trim($host) . ($port ? ':' . $port : '');
+        return trim($host);
     }
 
     public function pluckKeyFromKeysGlobalByDomain(array $keys, string $domain): string
